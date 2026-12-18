@@ -41,12 +41,11 @@ export const useTeacherStore = create((set) => ({
   },
 
   fetchPublicTeacherProfile: async (teacherId) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, display_name, avatar_url, teacher_bio')
-      .eq('id', teacherId)
-      .eq('role', 'teacher')
-      .maybeSingle()
+    const cols = 'id, display_name, avatar_url, teacher_bio'
+    // Vista con columnas públicas (migration_086); nunca leer profiles de otros.
+    let { data, error } = await supabase.from('teacher_directory').select(cols).eq('id', teacherId).maybeSingle()
+    // ponytail: respaldo mientras migration_086 no se haya corrido; borrar después del PASO 2.
+    if (error) ({ data, error } = await supabase.from('profiles').select(cols).eq('id', teacherId).eq('role', 'teacher').maybeSingle())
     if (error) console.error('[useTeacherStore.fetchPublicTeacherProfile]', error)
     set({ publicProfile: data ?? null })
   },

@@ -148,7 +148,11 @@ with expected(mig, kind, a, b) as (values
   ('084','table','item_templates',''),
   ('084','function','item_templates_touch',''),
   ('085','table','racing_content',''),
-  ('085','function','racing_content_touch','')
+  ('085','function','racing_content_touch',''),
+  ('086','function','search_profiles',''),
+  ('086','function','protect_admin_only_columns',''),
+  ('086','function','protect_student_task_columns',''),
+  ('086','function','protect_student_notification_columns','')
 ), missing as (
   select * from expected e where not (
     (kind = 'table'    and exists (select 1 from information_schema.tables  where table_schema = 'public' and table_name = e.a)) or

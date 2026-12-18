@@ -95,7 +95,7 @@ export default function CourseRoadmapPage() {
   useEffect(() => {
     if (!teacherId) return
     let cancelled = false
-    supabase.from('profiles').select('display_name').eq('id', teacherId).maybeSingle()
+    supabase.from('teacher_directory').select('display_name').eq('id', teacherId).maybeSingle()
       .then(({ data }) => { if (!cancelled) setTeacherName(data?.display_name ?? null) })
     return () => { cancelled = true }
   }, [teacherId])
