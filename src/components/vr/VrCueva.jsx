@@ -917,8 +917,7 @@ function NpcPrompt({ npcId, playerMascotName, onTalk }) {
 // Admin dev panel: jump between stages for testing
 function DevPanel({ stage, isOutside, onSetStage }) {
   const profile = useAuthStore(s => s.profile)
-  const user = useAuthStore(s => s.user)
-  const isAdmin = profile?.role === 'admin' || user?.email === 'wjafte28@gmail.com'
+  const isAdmin = profile?.role === 'admin'
   const [open, setOpen] = useState(false)
   if (!isAdmin) return null
   return (

@@ -39,5 +39,7 @@ videos-output/
 *.njsproj
 *.sln
 *.sw?
-public\proyecto"
+# Copia local de referencia de "World of ClaudeCraft" (MIT, pero trae iconos
+# CraftPix de pago que no se pueden redistribuir). No se versiona ni se publica.
+public/proyecto/
 .i18n-work/
