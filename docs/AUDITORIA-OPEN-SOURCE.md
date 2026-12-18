@@ -32,7 +32,7 @@ el **historial de git** (621 MiB, con archivos de terceros) y una decisión sobr
 5. **Videos y fotos de cursos** (`public/course-videos`, `public/course-images`): tienen README propio; confirmar que las imágenes de terceros tienen licencia redistribuible.
 6. **Logros con tu correo** (`src/data/achievementsRegistry.js:406`, logro secreto «Amigo de Oliver»). Es un correo personal en un repo público; decide si lo dejas o lo cambias por otro criterio.
 7. **Marca.** AGPL cubre el código, no el nombre. Si quieres evitar que alguien publique algo llamado «Oliver Academy», se reserva el nombre/logo aparte en el README.
-8. **`LICENSE`.** Falta el texto oficial de la AGPL-3.0; se agrega al confirmar su descarga desde gnu.org.
+8. ~~`LICENSE`~~ **Hecho:** texto oficial de la AGPL-3.0 (gnu.org) y `"license": "AGPL-3.0-only"` en `package.json`.
 
 ## Hash02 (para cuando se integre)
 
