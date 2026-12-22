@@ -158,12 +158,6 @@ export default function LoginPage() {
               {t('login.createFree')}
             </Link>
           </p>
-          <p className="mt-1 text-center text-xs text-text-muted">
-            {t('login.haveKey')}{' '}
-            <Link to="/unlock" className="text-primary underline">
-              {t('login.redeemHere')}
-            </Link>
-          </p>
         </Card>
       </main>
     </div>

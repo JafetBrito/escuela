@@ -341,7 +341,7 @@ export const es = {
     modules: 'Módulos',
     enterVrWorld: '🌍 Entrar al Mundo VR',
     vrWillOpen: 'Se abrirá la experiencia VR de esta clase',
-    paywallBanner: '🔑 Estás viendo las primeras 2 clases gratis. Consigue tu llave para desbloquear el resto de este curso →',
+    paywallBanner: '👀 Esto es una vista previa. Crea tu cuenta gratis para ver el curso completo →',
   },
   landing: {
     header: { dashboard: 'Mi Dashboard', signOut: 'Cerrar sesión', signIn: 'Iniciar sesión', signUp: 'Crear cuenta' },

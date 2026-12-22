@@ -83,6 +83,10 @@ const HubPage = lazy(() => import('./components/hub/HubPage'))
 const OrangeCatProcDemo = lazy(() => import('./components/mascot/OrangeCatProcDemo'))
 const ItemDbPage = lazy(() => import('./components/items/ItemDbPage'))
 const RacingDemo = lazy(() => import('./components/racing/RacingDemo'))
+const ProjectPage = lazy(() => import('./components/open/ProjectPage'))
+const DownloadPage = lazy(() => import('./components/open/DownloadPage'))
+const DemoPage = lazy(() => import('./components/open/DemoPage'))
+const ContributePage = lazy(() => import('./components/open/ContributePage'))
 const RacingEditor = lazy(() => import('./components/racing/RacingEditor'))
 // En el celular el mundo VR no vale la pena: la entrada principal lleva al Hub (mascota + perfil). El resto de rutas /vr/* no cambia.
 const isPhone = () => window.matchMedia('(max-width: 767px)').matches && window.matchMedia('(pointer: coarse)').matches
@@ -288,6 +292,11 @@ export default function App() {
         <Route path="/u/:slug" element={<Suspense fallback={<RouteFallback />}><PublicProfilePage /></Suspense>} />
         <Route path="/privacidad" element={<PrivacyPage />} />
         <Route path="/terminos" element={<TermsPage />} />
+        {/* Páginas del proyecto abierto — las ve cualquiera, sin cuenta */}
+        <Route path="/proyecto" element={<Suspense fallback={<RouteFallback />}><ProjectPage /></Suspense>} />
+        <Route path="/descargar" element={<Suspense fallback={<RouteFallback />}><DownloadPage /></Suspense>} />
+        <Route path="/demo" element={<Suspense fallback={<RouteFallback />}><DemoPage /></Suspense>} />
+        <Route path="/colaborar" element={<Suspense fallback={<RouteFallback />}><ContributePage /></Suspense>} />
         <Route path="/unlock" element={<PortalPage />} />
         {/* Meme compartido — acceso público, sin login */}
         <Route path="/m/:memeId" element={
@@ -1074,13 +1083,7 @@ export default function App() {
         />
         <Route
           path="/carrera"
-          element={
-            import.meta.env.DEV ? (<Suspense fallback={<RouteFallback />}><RacingDemo /></Suspense>) : (
-              <ProtectedRoute waitForCourses={false}>
-                <Suspense fallback={<RouteFallback />}><RacingDemo /></Suspense>
-              </ProtectedRoute>
-            )
-          }
+          element={<Suspense fallback={<RouteFallback />}><RacingDemo /></Suspense>}
         />
         <Route
           path="/db/items"

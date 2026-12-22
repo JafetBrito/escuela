@@ -114,6 +114,10 @@ export default function CreateAccountPage() {
                 <p className="mt-3 max-w-md text-base text-text-muted">
                   {tr('El campus virtual donde aprendes, exploras y creces junto a tu compañero mágico.', 'The virtual campus where you learn, explore and grow alongside your magical companion.')}
                 </p>
+                <p className="mx-auto mt-4 max-w-md rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-text">
+                  🎉 {tr('Oliver Academy ahora es Open Source: solo necesitas registrarte, es gratis y sin tarjeta. Entra desde la web o', 'Oliver Academy is now Open Source: you only need to sign up, it is free and needs no card. Enter from the web or')}{' '}
+                  <Link to="/descargar" className="font-bold text-primary hover:underline">{tr('descarga el software', 'download the software')}</Link>.
+                </p>
               </div>
 
               <div className="w-full overflow-hidden rounded-3xl border border-border bg-surface shadow-lg">
