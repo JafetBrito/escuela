@@ -8,6 +8,7 @@ import { useTasksStore } from '../../stores/useTasksStore'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { taskTypeOf, localizeTaskTypeLabel } from '../../data/taskTypes'
 import { renderMarkdown } from '../../utils/markdown'
+import { signSubmissionUrl, signSubmissionMarkdown } from '../../services/supabase/signedUrls'
 import { useI18n } from '../../i18n'
 import { localizeCategoryName } from '../../data/categoryTranslations'
 import { localizeCourseCatalog } from '../../data/courseCatalogTranslations'
@@ -145,7 +146,7 @@ function GradeViewModal({ task, onClose }) {
 }
 
 // Vista previa de un .md ya entregado — trae el texto crudo del bucket
-// público (task-submissions) y lo renderiza. Componente aparte porque el
+// privado (task-submissions, URLs firmadas) y lo renderiza. Componente aparte porque el
 // fetch depende de la URL, no del ciclo de vida de la página completa.
 function SubmissionPreview({ url }) {
   const { t } = useI18n()
@@ -154,7 +155,12 @@ function SubmissionPreview({ url }) {
   useEffect(() => {
     let cancelled = false
     setMd(null)
-    fetch(url).then((r) => r.text()).then((text) => { if (!cancelled) setMd(text) })
+    // Bucket privado: firmar la URL del .md y las imágenes que contiene.
+    signSubmissionUrl(url)
+      .then((u) => fetch(u))
+      .then((r) => r.text())
+      .then(signSubmissionMarkdown)
+      .then((text) => { if (!cancelled) setMd(text) })
     return () => { cancelled = true }
   }, [url])
 
@@ -490,7 +496,11 @@ export default function TaskDetailPage() {
               <div className="space-y-2">
                 <p className="text-sm text-text">
                   📄 <strong>{task.submission_filename}</strong>{' '}
-                  <a href={task.submission_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{t('pages.taskDetail.download')}</a>
+                  <a
+                    href={task.submission_url}
+                    onClick={async (e) => { e.preventDefault(); window.open(await signSubmissionUrl(task.submission_url), '_blank', 'noopener') }}
+                    className="cursor-pointer text-primary hover:underline"
+                  >{t('pages.taskDetail.download')}</a>
                 </p>
                 <SubmissionPreview url={task.submission_url} />
                 {viewingAsAdmin && task.status !== 'revisada' && (

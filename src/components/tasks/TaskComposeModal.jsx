@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTasksStore } from '../../stores/useTasksStore'
 import { renderMarkdown } from '../../utils/markdown'
+import { signSubmissionMarkdown } from '../../services/supabase/signedUrls'
 import { useI18n } from '../../i18n'
 
 // Editor "redactar tarea" — alternativa a subir un .md ya hecho: escribes el
@@ -14,6 +15,7 @@ export default function TaskComposeModal({ task, studentId, onClose, onSubmit })
   const { t } = useI18n()
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [previewMd, setPreviewMd] = useState('')
   const [busy, setBusy] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [error, setError] = useState('')
@@ -36,6 +38,14 @@ export default function TaskComposeModal({ task, studentId, onClose, onSubmit })
       el.setSelectionRange(cursor, cursor)
     })
   }
+
+  // Bucket privado: las imágenes ya subidas necesitan URL firmada para la vista previa.
+  useEffect(() => {
+    const md = `# ${title.trim() || task.title}\n\n${body}`
+    let cancelled = false
+    signSubmissionMarkdown(md).then((m) => { if (!cancelled) setPreviewMd(m) })
+    return () => { cancelled = true }
+  }, [title, body, task.title])
 
   const handleInsertLink = () => {
     const url = window.prompt(t('pages.taskCompose.linkUrlPrompt'))
@@ -131,7 +141,7 @@ export default function TaskComposeModal({ task, studentId, onClose, onSubmit })
                     [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-bold [&_h1]:mb-2 [&_h2]:mb-2
                     [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:mb-2 [&_ol]:ml-5 [&_ol]:list-decimal
                     [&_img]:my-2 [&_img]:max-w-full [&_img]:rounded-lg [&_a]:text-primary [&_a]:underline"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(`# ${title.trim() || task.title}\n\n${body}`) }}
+                  dangerouslySetInnerHTML={{ __html: renderMarkdown(previewMd) }}
                 />
               ) : (
                 <p className="text-xs text-text-muted">{t('pages.taskCompose.previewEmptyHint')}</p>

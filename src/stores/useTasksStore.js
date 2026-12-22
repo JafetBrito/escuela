@@ -29,7 +29,7 @@ export const useTasksStore = create((set, get) => ({
     return { data, error }
   },
 
-  // Sube el .md de entrega al bucket público 'task-submissions' (ruta
+  // Sube el .md de entrega al bucket (privado desde migration_087) 'task-submissions' (ruta
   // {student_id}/{task_id}/{filename}, ver migration_011.sql) y marca la
   // tarea como entregada en el mismo update. Reemplaza al antiguo submitTask
   // que solo cambiaba el status sin capturar ninguna entrega real.
