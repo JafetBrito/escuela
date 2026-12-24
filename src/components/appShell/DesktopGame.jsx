@@ -9,6 +9,16 @@ import { gameRoute } from './gameRoute'
 export default function DesktopGame({ children }) {
   const { pathname } = useLocation()
   const [webChosen, setWebChosen] = useState(null)
+
+  // El pase dura una hora: cuando la web lo renueva, el juego abierto recibe el nuevo.
+  useEffect(() => {
+    if (!window.__TAURI__ || !supabase) return
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'TOKEN_REFRESHED') return
+      setTimeout(() => window.__TAURI__.core.invoke('renew', { token: session.access_token }).catch(() => {}), 0)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
   const target = window.__TAURI__ && pathname !== webChosen ? gameRoute(pathname) : null
   if (!target) return children
   // Mismas puertas que el 3D de la web: sesión iniciada y perfil de edad.

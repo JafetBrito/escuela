@@ -85,7 +85,7 @@ func _account() -> void:
 		_button("Entrar y traer mi progreso", enter, list, 19).disabled = Account.busy
 		_button("G  Continuar con Google", Account.google, list).disabled = Account.busy
 		_check("Mantener la sesión en este PC", Game.setting("remember", true), func(on): Game.set_setting("remember", on))
-	_line("El juego trae tu nivel, monedas, mochila, equipo, mascota y clases completadas. En la web solo guarda las clases que completes aquí. La contraseña no se guarda.", 15, DIM)
+	_line("El juego trae tu nivel, monedas, mochila, equipo, mascota y clases completadas. En la web solo guarda las clases que completes aquí y los mensajes que escribas en el chat. En línea, los demás ven tu nombre, tu avatar y dónde estás (se apaga en Ajustes). La contraseña no se guarda.", 15, DIM)
 
 
 func _account_changed() -> void:

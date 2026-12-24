@@ -21,6 +21,8 @@ var message := ""
 var server: TCPServer
 var verifier := ""
 var waiting := 0.0
+var adult := false  # cuenta de adulto y aprobada: puede jugar en línea
+var renew_in := 3000.0
 var pushing := false
 var studied := false  # abriste la web: al volver al juego, se trae lo nuevo
 
@@ -197,13 +199,15 @@ func push_lessons() -> void:
 
 func sync() -> void:
 	await push_lessons()
-	var path: String = "/rest/v1/profiles?select=display_name,snapshot&id=eq." + str(user.get("id", "")).uri_encode()
+	var path: String = "/rest/v1/profiles?select=*&id=eq." + str(user.get("id", "")).uri_encode()
 	var answer := await _request(HTTPClient.METHOD_GET, path, null, access)
 	if answer.code == 401 and await _renew_with(renew):
 		answer = await _request(HTTPClient.METHOD_GET, path, null, access)
 	if answer.code != 200 or not answer.data is Array:
 		_say(_error(answer))
 		return
+	adult = not answer.data.is_empty() and answer.data[0].get("account_status") != "pending" \
+		and not answer.data[0].get("age_profile") in ["kids", "seniors"]
 	if answer.data.is_empty() or not answer.data[0].get("snapshot") is Dictionary:
 		_say("Entraste, pero tu cuenta aún no tiene progreso guardado en la web.")
 		return
@@ -216,6 +220,7 @@ func _forget() -> void:
 	access = ""
 	renew = ""
 	user = {}
+	adult = false
 	if FileAccess.file_exists(session_path):
 		DirAccess.remove_absolute(session_path)
 
@@ -258,6 +263,11 @@ func cancel() -> void:
 
 
 func _process(delta: float) -> void:
+	if renew != "":  # el pase dura una hora: se renueva antes
+		renew_in -= delta
+		if renew_in <= 0.0:
+			renew_in = 3000.0
+			_renew_with(renew)
 	if server == null:
 		return
 	waiting -= delta

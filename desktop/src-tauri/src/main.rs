@@ -128,6 +128,18 @@ fn play(app: AppHandle, map: String, zone: Option<String>, token: Option<String>
     start(app, &map, zone.as_deref(), token.as_deref())
 }
 
+// La web renovó tu sesión: se le pasa el pase nuevo al juego, si está abierto.
+#[tauri::command]
+fn renew(token: String) -> Result<(), String> {
+    let mut running = GAME.lock().map_err(|e| e.to_string())?;
+    if let Some(game) = running.as_mut() {
+        if matches!(game.child.try_wait(), Ok(None)) {
+            return game.send("", None, Some(&token));
+        }
+    }
+    Ok(())
+}
+
 // El menú lleva la web al campus, y ella abre el juego con tu sesión.
 fn open_campus(app: &AppHandle) {
     show_page(app, "OLIVER_OPEN:/vr/campus");
@@ -135,7 +147,7 @@ fn open_campus(app: &AppHandle) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![play])
+        .invoke_handler(tauri::generate_handler![play, renew])
         .menu(|app| {
             // Los demás lugares se visitan desde el mapa del propio juego.
             let campus = MenuItem::with_id(app, "campus", "Mundo 3D (alpha)", true, None::<&str>)?;

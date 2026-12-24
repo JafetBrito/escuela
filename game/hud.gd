@@ -6,6 +6,10 @@ var world: Node3D
 var card: PanelContainer
 var profile: Label
 var courses_button: Button
+var chat_box: PanelContainer
+var chat_log: Label
+var chat_state: Label
+var chat_input: LineEdit
 var hide_button: Button
 var hp_bar: ProgressBar
 var energy_bar: ProgressBar
@@ -152,8 +156,8 @@ func _ready() -> void:
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	info = _text(15)
-	info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 14)
-	info.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 14)  # abajo va el chat
+	_build_chat()
 	_build_dialog()
 	_build_panel()
 	Game.changed.connect(_refresh)
@@ -262,8 +266,48 @@ func hush() -> void:
 	world.talking = -1
 
 
+# Con un panel abierto o escribiendo en el chat, el personaje no se mueve.
 func blocking() -> bool:
-	return shade.visible
+	return shade.visible or chat_input.has_focus()
+
+
+# ── Chat y quién está ──
+func _build_chat() -> void:
+	chat_box = PanelContainer.new()
+	chat_box.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.55)))
+	chat_box.anchor_top = 1.0
+	chat_box.anchor_bottom = 1.0
+	chat_box.offset_left = 14
+	chat_box.offset_bottom = -14
+	chat_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(chat_box)
+	var col := VBoxContainer.new()
+	chat_box.add_child(col)
+	chat_state = _text(14, col)
+	chat_log = _text(14, col)
+	chat_log.custom_minimum_size.x = 330
+	chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chat_log.max_lines_visible = 12
+	chat_input = LineEdit.new()
+	chat_input.placeholder_text = "Enter para escribir"
+	chat_input.max_length = 300
+	chat_input.text_submitted.connect(func(t):
+		Online.say(t)
+		chat_input.clear()
+		chat_input.release_focus())
+	chat_input.gui_input.connect(func(e):
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			chat_input.release_focus()
+			chat_input.accept_event())
+	col.add_child(chat_input)
+	Online.changed.connect(_refresh_chat)
+	_refresh_chat()
+
+
+func _refresh_chat() -> void:
+	chat_box.visible = Online.wanted() and not hidden_ui
+	chat_state.text = "🟢 En línea · %d contigo aquí" % Online.players.size() if Online.live() else "⚪ Conectando…"
+	chat_log.text = "\n".join(Online.messages.slice(-6).map(func(m): return "%s: %s" % ["Tú" if m.mine else m.name, m.text]))
 
 
 func close() -> void:
@@ -289,11 +333,14 @@ func _toggle_ui() -> void:
 	hidden_ui = not hidden_ui
 	for node in [tracker, zone_label, prompt, info, card, courses_button, hotbar]:
 		node.visible = not hidden_ui
+	_refresh_chat()
 	for i in side.get_child_count():
 		side.get_child(i).visible = not hidden_ui or side.get_child(i) == hide_button
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		chat_input.release_focus()
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var keys := {KEY_M: "map", KEY_J: "missions", KEY_B: "bags", KEY_P: "character",
@@ -308,6 +355,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			hush()
 		else:
 			open("menu")
+	elif code in [KEY_ENTER, KEY_KP_ENTER] and chat_box.visible and not shade.visible:
+		chat_input.grab_focus()
 	elif code == KEY_H:
 		_toggle_ui()
 	elif keys.has(code):
@@ -421,11 +470,14 @@ func _settings() -> void:
 	_check("Pantalla completa", mode == DisplayServer.WINDOW_MODE_FULLSCREEN, func(on):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED))
 	_check("Ciclo de día y noche (según tu reloj)", Game.setting("daycycle", false), func(v): Game.set_setting("daycycle", v))
+	_check("Jugar en línea (los demás ven tu nombre, tu avatar y dónde estás)", Game.setting("online", true), func(v):
+		Game.set_setting("online", v)
+		_refresh_chat())
 
 
 func _help() -> void:
 	title.text = "❔ Controles"
-	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar o retar a un bug\nTab — cambiar entre tú y Oliver\nQ — que el otro espere o te siga\n1 a 4 — habilidades    F — linterna\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    B — mochila\nP — personaje    K — tienda    G — recompensa diaria\nL — escuelas    H — ocultar interfaz\nF1 — mods    Esc — menú", 20)
+	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar o retar a un bug\nTab — cambiar entre tú y Oliver\nQ — que el otro espere o te siga\n1 a 4 — habilidades    F — linterna\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    B — mochila\nP — personaje    K — tienda    G — recompensa diaria\nL — escuelas    H — ocultar interfaz\nEnter — escribir en el chat (con sesión)\nF1 — mods    Esc — menú", 20)
 
 
 func _mod(key: String, value: Variant) -> void:

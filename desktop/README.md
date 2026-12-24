@@ -58,6 +58,19 @@ vez en cada lado (app y juego).
 
     cargo test   # en desktop/src-tauri: el puente solo cambia la ruta
 
+### En línea: jugadores y chat
+
+Con sesión iniciada ves a quien esté en el mismo lugar (con su Oliver) y hay
+chat abajo a la izquierda (**Enter** para escribir). El chat es el global de la
+web («Clase Online»), así que se habla entre la web y el juego. Los jugadores
+usan un canal de Supabase Realtime propio del juego (`game:<lugar>`): el campus
+de la web es de un solo jugador y no comparte coordenadas.
+
+Solo para cuentas de adulto aprobadas (ni niños ni abuelos, como el 3D de la
+web). Se apaga en Ajustes → «Jugar en línea».
+
+    godot --headless --path game -s res://tools/test_online.gd -- --smoke
+
 ### Cursos y salón
 
 El botón **📚 Ver cursos** (tecla L) lista todos los cursos por escuela, con tu

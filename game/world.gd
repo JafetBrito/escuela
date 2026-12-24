@@ -427,30 +427,80 @@ func refresh_looks() -> void:
 			at = rigs[who].transform
 			rigs[who].queue_free()
 		var info: Dictionary = Game.avatar() if who == "jafet" else Game.mascot()
-		var m := model(info.model)
-		var holder := Node3D.new()  # la orientación propia de cada modelo
-		holder.rotation.y = info.rot
-		holder.add_child(m)
-		var b := _bounds(m)
-		if info.model == "res://assets/oliver.glb":
-			m.scale = Vector3.ONE * 1.8
-			m.position = Vector3.ZERO
-		else:
-			var tall: float = 1.7 if who == "jafet" else (0.65 if info.name == "Gato" else 0.95)
-			var k := tall / maxf(b.size.y, 0.001)
-			var center := b.get_center()
-			m.scale *= k
-			m.position = Vector3(-center.x, -b.position.y, -center.z) * k
-		var rig := Node3D.new()
-		var body := Node3D.new()  # lo que rebota al andar
-		body.add_child(holder)
-		rig.add_child(body)
+		var rig := _make_rig(info, who)
 		rig.transform = at
-		rig.set_meta("pose", _pose(m, info.model))
 		if who == "oliver":
-			_dress(body, info)
+			_dress(rig.get_child(0), info)
 		add_child(rig)
 		rigs[who] = rig
+
+
+# Un personaje de jugador: avatar ("jafet") o mascota ("oliver").
+func _make_rig(info: Dictionary, who: String) -> Node3D:
+	var m := model(info.model)
+	var holder := Node3D.new()  # la orientación propia de cada modelo
+	holder.rotation.y = info.rot
+	holder.add_child(m)
+	var b := _bounds(m)
+	if info.model == "res://assets/oliver.glb":
+		m.scale = Vector3.ONE * 1.8
+		m.position = Vector3.ZERO
+	else:
+		var tall: float = 1.7 if who == "jafet" else (0.65 if info.name == "Gato" else 0.95)
+		var k := tall / maxf(b.size.y, 0.001)
+		var center := b.get_center()
+		m.scale *= k
+		m.position = Vector3(-center.x, -b.position.y, -center.z) * k
+	var rig := Node3D.new()
+	var body := Node3D.new()  # lo que rebota al andar
+	body.add_child(holder)
+	rig.add_child(body)
+	rig.set_meta("pose", _pose(m, info.model))
+	return rig
+
+
+# ── Los demás jugadores ──
+var remotes := {}  # id -> {rig, pet, looks}
+
+
+func _sync_remotes(delta: float) -> void:
+	for id: String in remotes.keys():
+		var other: Dictionary = Online.players.get(id, {})
+		if other.get("pos") == null or remotes[id].looks != [other.name, other.avatar, other.mascot]:
+			remotes[id].rig.queue_free()
+			remotes[id].pet.queue_free()
+			remotes.erase(id)
+	for id: String in Online.players:
+		var other: Dictionary = Online.players[id]
+		if other.pos == null:
+			continue
+		if not remotes.has(id):
+			remotes[id] = _make_remote(other)
+		var rig: Node3D = remotes[id].rig
+		var pet: Node3D = remotes[id].pet
+		var moving := _flat(rig.position, other.pos) > 0.05
+		rig.position = rig.position.lerp(other.pos, minf(1.0, 10.0 * delta))
+		rig.rotation.y = lerp_angle(rig.rotation.y, other.ry, 10.0 * delta)
+		_animate(rig, moving, delta)
+		# su Oliver le sigue un paso por detrás
+		var behind: Vector3 = rig.position - Vector3(sin(rig.rotation.y), 0, cos(rig.rotation.y)) * 1.1
+		if _flat(pet.position, behind) > 0.1:
+			pet.rotation.y = atan2(behind.x - pet.position.x, behind.z - pet.position.z)
+		_animate(pet, moving, delta)
+		pet.position = pet.position.lerp(behind, minf(1.0, 6.0 * delta))
+
+
+func _make_remote(other: Dictionary) -> Dictionary:
+	var avatar: Dictionary = Game.data.avatars.filter(func(a): return a.id == other.avatar)[0]
+	var mascot: Dictionary = Game.data.mascots.filter(func(m): return int(m.id) == other.mascot)[0]
+	var rig := _make_rig(avatar, "jafet")
+	var pet := _make_rig(mascot, "oliver")
+	rig.position = other.pos
+	pet.position = other.pos
+	add_child(rig)
+	add_child(pet)
+	label(other.name, Vector3(0, 2.1, 0), 44, Color("#7dd3fc"), rig)
+	return {"rig": rig, "pet": pet, "looks": [other.name, other.avatar, other.mascot]}
 
 
 func _pose(m: Node3D, path: String) -> Array:
@@ -812,6 +862,9 @@ func _step_up(dir: Vector3, delta: float) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	if rigs.has("jafet"):
+		Online.place(Game.map_id, rigs.jafet.position, rigs.jafet.rotation.y, delta)
+	_sync_remotes(delta)
 	near = -1
 	var closest := REACH
 	for i in npcs.size():

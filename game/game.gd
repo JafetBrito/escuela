@@ -573,10 +573,15 @@ func _hear(peer: StreamPeerTCP) -> void:
 # "clave<tab>mapa<tab>zona<tab>pase"
 func app_order(line: String) -> void:
 	var parts := line.split("\t")
-	if parts.size() != 4 or app_key == "" or parts[0] != app_key or not MAPS.has(parts[1]):
+	if parts.size() != 4 or app_key == "" or parts[0] != app_key:
 		return
-	if parts[3] != "" and (Account.renew == "" or not Account.signed_in()):
-		Account.adopt(parts[3])  # pase nuevo: el anterior caduca en una hora
+	if parts[3] != "":  # pase nuevo: el anterior caduca en una hora
+		if not Account.signed_in():
+			Account.adopt(parts[3])
+		elif Account.renew == "":
+			Account.access = parts[3]
+	if not MAPS.has(parts[1]):  # solo traía el pase
+		return
 	if parts[1] != map_id or parts[2] != "":
 		pending_zone = ZONE_CODES.get(parts[2], "")
 		goto(parts[1])
