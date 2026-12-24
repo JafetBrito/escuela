@@ -117,6 +117,8 @@ una ventana embebida.
 
 La app instalada abre la web publicada (`build.frontendDist` en
 `tauri.conf.json`) y trae el juego exportado; no necesita Godot ni el repo.
+Hoy apunta a `https://escuela-theta.vercel.app` (se despliega sola desde `main`);
+si se cambia la dirección, hay que repartir un instalador nuevo.
 
     node game/tools/export-web.mjs       # si cambió algo de la web
     node game/tools/make-installer.mjs   # deja el instalador en src-tauri/target/release/bundle/nsis/

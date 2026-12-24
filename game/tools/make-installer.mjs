@@ -28,7 +28,7 @@ try {
     rmSync(exe, { force: true })
     run(godot, ['--headless', '--path', 'game', '--export-release', 'Windows', exe])
     if (!existsSync(exe)) throw new Error('Godot no exportó el juego (¿faltan las plantillas?)')
-    run('npx', ['--yes', '@tauri-apps/cli@2', 'build', '--config', 'src-tauri/tauri.installer.conf.json'], { cwd: 'desktop', shell: true })
+    run('npx', ['--yes', '@tauri-apps/cli@2.13.1', 'build', '--config', 'src-tauri/tauri.installer.conf.json'], { cwd: 'desktop', shell: true })
     console.log(`Instalador en ${dirname('desktop/src-tauri/target/release/bundle/nsis/x')}`)
   }
 } finally {

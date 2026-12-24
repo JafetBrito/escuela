@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm --prefix .. run dev",
     "devUrl": "http://localhost:5173",
-    "frontendDist": "https://jafetbrito.online"
+    "frontendDist": "https://escuela-theta.vercel.app"
   },
   "app": {
     "withGlobalTauri": true,
