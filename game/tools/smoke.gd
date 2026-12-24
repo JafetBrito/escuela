@@ -58,6 +58,30 @@ func _schools(world: Node, game: Node) -> void:
 	await _press(KEY_E)
 	_check("E entra a su escuela", hud.current == "school" and hud.school.name == "Linux")
 	hud.close()
+	for zone: String in hud.SCHOOL_ZONES:
+		hud.go_to_building(zone)
+		await _wait(45)
+		_check("dentro de %s (y=%.1f)" % [zone, world.player.position.y], world.here == zone and world.player.is_on_floor())
+		_check("y ves sus cursos", hud.current in ["school", "academy"])
+
+
+func _classroom(world: Node, game: Node) -> void:
+	var hud: Node = world.hud
+	hud.close()
+	_check("el profesor está junto a ti", world.npcs.size() == 1)
+	world.teleport(world.npcs[0].at + Vector3(-1.6, 0.3, 0))
+	await _wait(30)
+	await _press(KEY_E)
+	_check("E al profesor abre sus clases", hud.current == "vrclasses")
+	for c: Dictionary in game.data.vrClasses:
+		hud.vrclass = c
+		for i in c.steps.size():
+			hud.step = i
+			hud._show_step()
+			await process_frame
+	game.save.courses = {}
+	hud._finish_class()
+	_check("terminar la clase la guarda", not game.save.courses.is_empty())
 
 
 func _run() -> void:
@@ -84,6 +108,13 @@ func _run() -> void:
 				_check("panel %s vacío en %s" % [panel, id], false)
 		if id == "campus":
 			await _schools(world, game)
+			world.hud.close()
+			world.hud.courses_button.pressed.emit()
+			await process_frame
+			var rows: Array = world.hud.list.find_children("*", "Button", true, false).filter(func(b): return b.text == "Ver clases")
+			_check("el botón Cursos lista los %d cursos" % rows.size(), rows.size() == game.data.courses.size())
+		if id == "salon":
+			await _classroom(world, game)
 		world.hud.start_duel({"name": "Rival", "icon": "⚔️", "hp": 50.0, "level": 1})
 		await process_frame
 		world.hud.duel.use(game.skills()[0])

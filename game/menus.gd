@@ -297,17 +297,22 @@ func _progress(courses: Array) -> String:
 	return "%d/%d clases" % [done, total]
 
 
+# Todos los cursos a la vista, escuela por escuela.
 func _academy() -> void:
-	title.text = "🏫 Escuelas"
-	var area := ""
+	title.text = "📚 Cursos (%d)" % Game.data.courses.size()
+	var listed := {}
 	for sc in Game.data.schools:
-		if sc.area != area:
-			area = sc.area
-			_head(area)
-		var courses := _courses_of(sc)
-		_button("%s  %s  ·  %d curso(s)  ·  %s" % [sc.icon, sc.name, courses.size(), _progress(courses)], func():
-			school = sc
-			open("school"), list, 17)
+		var courses := _courses_of(sc).filter(func(c): return not listed.has(c.id))
+		if courses.is_empty():
+			continue
+		_head("%s %s  ·  %s" % [sc.icon, sc.name, _progress(courses)])
+		for c in courses:
+			listed[c.id] = true
+			_course_row(c, sc)
+	_head("Verlas en 3D")
+	_button("🧑‍🏫  Entrar al Salón de Clases (con profesor)", _travel.bind("salon"), list, 19)
+	for zone in SCHOOL_ZONES:
+		_button("🚪  Entrar: " + zone, go_to_building.bind(zone), list, 17)
 	_head("Además")
 	_button("📖  Glosario (%d)" % Game.data.glossary.size(), open.bind("glossary"), list)
 	_button("📰  Novedades", open.bind("news"), list)
@@ -325,12 +330,29 @@ func _school() -> void:
 	_button("← Escuelas", open.bind("academy"), list, 16)
 	for zone in SCHOOL_ZONES:
 		if SCHOOL_ZONES[zone] == school.name and school_here() != school.name:
-			_button("🚶 Ir a su edificio: " + zone, go_to_building.bind(zone), list, 16)
+			_button("🚪 Entrar a su edificio: " + zone, go_to_building.bind(zone), list, 16)
 	for c in _courses_of(school):
-		_row("%s %s\n%s\n%s" % [c.icon, c.title, c.description, _progress([c])], "Entrar", func():
-			course = c
-			lessons = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % c.id))
-			open("course"))
+		_course_row(c, school)
+
+
+func _course_row(c: Dictionary, sc: Dictionary) -> void:
+	_row("%s %s\n%s\n%s" % [c.icon, c.title, c.description, _progress([c])], "Ver clases", func():
+		school = sc
+		course = c
+		lessons = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % c.id))
+		open("course"))
+
+
+# Al entrar a un edificio: sus cursos (Esc para quedarte a mirarlo).
+func show_school(zone: String) -> void:
+	for i in 3:  # que el mundo sepa ya dónde estás
+		await get_tree().process_frame
+	for sc in Game.data.schools:
+		if sc.name == SCHOOL_ZONES.get(zone):
+			school = sc
+			open("school")
+			return
+	open("academy")
 
 
 func _course() -> void:
@@ -442,7 +464,8 @@ func _quiz(quiz: Dictionary) -> void:
 func go_to_building(zone: String) -> void:
 	close()
 	if Game.map_id == "campus":
-		world.go_to_zone(zone)
+		world.go_inside(zone)
+		show_school(zone)
 	else:
 		Game.pending_zone = zone
 		Game.goto("campus")
@@ -451,7 +474,7 @@ func go_to_building(zone: String) -> void:
 # El mapa del juego, más la puerta de cada escuela.
 func _map() -> void:
 	super()
-	_head("Ir a una escuela del campus")
+	_head("Entrar a una escuela del campus")
 	for zone in SCHOOL_ZONES:
 		_button("🏫  " + zone, go_to_building.bind(zone), list, 17)
 
@@ -549,7 +572,7 @@ func _process(delta: float) -> void:
 			duel.answer(-1)
 			_redraw()
 	if school_here() != "-" and world.near < 0 and world.near_mob < 0 and not shade.visible and not dialog.visible:
-		prompt.text = "E · entrar a la escuela"
+		prompt.text = "E · ver los cursos de esta escuela"
 	_sky(delta)
 
 
@@ -567,3 +590,55 @@ func _sky(delta: float) -> void:
 	world.sun_light.rotation_degrees.x = -maxf(8.0, sun * 65.0)
 	world.environment.background_energy_multiplier = clampf(0.55 + sun, 0.12, 1.0)
 	world.sun_light.light_energy = clampf(0.35 + sun, 0.08, 0.8)
+
+
+# ── Clases del Salón (paso a paso, con el profesor) ──
+var vrclass := {}
+var step := 0
+
+
+func _vrclasses() -> void:
+	title.text = "🧑‍🏫 Clases con el profesor"
+	for c in Game.data.vrClasses:
+		_row("%s\n%s · %d min" % [c.title, c.teacher, int(c.minutes)], "Empezar", func():
+			vrclass = c
+			step = 0
+			_show_step())
+
+
+func _show_step() -> void:
+	open("vrstep")
+	var s: Dictionary = vrclass.steps[step]
+	if s.type == "dialogue":
+		world.speak(s.text)
+	if "board" in world:
+		world.board.text = "%s\n%d / %d" % [vrclass.title, step + 1, vrclass.steps.size()]
+
+
+func _vrstep() -> void:
+	var s: Dictionary = vrclass.steps[step]
+	title.text = "%s  ·  %d/%d" % [vrclass.title, step + 1, vrclass.steps.size()]
+	var last: bool = step == vrclass.steps.size() - 1
+	match s.type:
+		"reflection":
+			_head("💭 Piénsalo un momento")
+			_line(s.prompt, 20)
+		"video":
+			_line(s.get("caption", "Video de la clase"), 19)
+			_button("▶  Ver el video", func(): OS.shell_open(s.url), list)
+		_:
+			_line(vrclass.teacher + ":", 17, ORANGE)
+			_line(s.text, 20)
+	_button("✓  Terminar la clase" if last else "Siguiente  ▶", func():
+		if last:
+			_finish_class()
+		else:
+			step += 1
+			_show_step(), list, 19)
+
+
+func _finish_class() -> void:
+	close()
+	var id: String = "vr-" + vrclass.id
+	if Game.complete_lesson(id, 0, 1):
+		notify("🧑‍🏫 Clase con el profesor terminada")

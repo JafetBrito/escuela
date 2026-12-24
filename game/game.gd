@@ -6,6 +6,7 @@ signal toast(text: String)
 
 const MAPS := {
 	"campus": ["🎓", "Campus Universitario"],
+	"salon": ["🧑‍🏫", "Salón de Clases"],
 	"hospital": ["🏥", "Hospital Escuela El Sagrado Corazón"],
 	"santuario": ["⛩️", "Santuario de los Caminos"],
 	"caverna": ["🕯️", "La Caverna de Platón"],

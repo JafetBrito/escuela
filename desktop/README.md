@@ -38,6 +38,14 @@ progreso. En el campus, a la puerta de cada academia, **E** entra a su escuela.
 El contenido sale de las migraciones de `supabase/`, así que no hace falta
 iniciar sesión; lo que solo exista en tu base de datos no aparece.
 
+### Cursos y salón
+
+El botón **📚 Ver cursos** (tecla L) lista todos los cursos por escuela, con tu
+avance. Al entrar a un edificio del campus se abren los de esa escuela (Esc para
+quedarte a mirarlo). El **Salón de Clases** es el de la web (`/vr/salon`): habla
+con el profesor (E) para tomar sus clases paso a paso. Usa el modelo directamente
+de `public/`.
+
 ### Tu cuenta de la web (botón 👤)
 
 Entra con correo y contraseña o con Google y **trae** tu nivel, monedas,

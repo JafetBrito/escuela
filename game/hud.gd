@@ -5,6 +5,7 @@ extends CanvasLayer
 var world: Node3D
 var card: PanelContainer
 var profile: Label
+var courses_button: Button
 var hp_bar: ProgressBar
 var energy_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -85,8 +86,11 @@ func _ready() -> void:
 	energy_bar = _bar(Color("#3b82f6"), col)
 	xp_bar = _bar(Color("#f97316"), col)
 	xp_bar.max_value = Game.XP_PER_LEVEL
+	courses_button = _button("📚  Ver cursos  (L)", open.bind("academy"), self, 20)
+	courses_button.position = Vector2(14, 140)
+	courses_button.custom_minimum_size = Vector2(276, 48)
 	tracker = _text(16)
-	tracker.position = Vector2(18, 150)
+	tracker.position = Vector2(18, 200)
 
 	# columna de botones, a la derecha (como en la web)
 	side = VBoxContainer.new()
@@ -278,7 +282,7 @@ func _side_pressed(what: String) -> void:
 
 func _toggle_ui() -> void:
 	hidden_ui = not hidden_ui
-	for node in [tracker, zone_label, prompt, info, card, hotbar]:
+	for node in [tracker, zone_label, prompt, info, card, courses_button, hotbar]:
 		node.visible = not hidden_ui
 	for i in side.get_child_count():
 		side.get_child(i).visible = not hidden_ui or i == 1

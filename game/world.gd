@@ -53,6 +53,7 @@ var bot := {}  # entradas simuladas (fotos y pruebas)
 var cache := {}
 var npcs: Array = []
 var zones: Array = []  # {name, x, z, r}
+var buildings: Array = []
 var near := -1
 var talking := -1
 var here := ""
@@ -76,7 +77,8 @@ func _ready() -> void:
 	Game.changed.connect(_on_changed)
 	_looks = _look_key()
 	if Game.pending_zone != "":
-		go_to_zone(Game.pending_zone)
+		go_inside(Game.pending_zone)
+		hud.show_school(Game.pending_zone)
 		Game.pending_zone = ""
 
 
@@ -301,6 +303,20 @@ func go_to_zone(zone_name: String) -> void:
 			return
 
 
+# Te mete dentro de un edificio, justo tras la puerta.
+func go_inside(zone_name: String) -> void:
+	for b: Dictionary in buildings:
+		if b.name != zone_name:
+			continue
+		var out := Vector3(0, 0, 1).rotated(Vector3.UP, b.rot)  # hacia la puerta
+		yaw = atan2(out.x, out.z)
+		pitch = -0.25
+		arm.spring_length = 3.0
+		teleport(Vector3(b.x, b.y, b.z) + out * (b.d / 2.0 - 3.0) + Vector3(0, 0.8, 0))
+		return
+	go_to_zone(zone_name)
+
+
 func talk() -> void:
 	if near < 0:
 		return
@@ -310,6 +326,9 @@ func talk() -> void:
 	if text == "":
 		text = npc.info.lines[npc.line % npc.info.lines.size()]
 		npc.line += 1
+	if npc.info.get("teacher", false):
+		hud.open("vrclasses")
+		return
 	speak(text)
 	if npc.info.name == "Mercader Korin":
 		hud.open("shop")

@@ -98,6 +98,7 @@ async function exportData() {
     glossary: (await d('glossaryRegistry.js')).GLOSSARY.map((g) => ({ term: g.term, icon: g.icon, category: g.category, summary: g.summary, text: plain(g.content) })),
     courses: index,
     schools,
+    vrClasses: Object.values((await d('vrClassRegistry.js')).VR_CLASSES).map((c) => ({ id: c.id, title: c.title, teacher: c.teacherName, minutes: c.durationMinutes, steps: c.steps })),
     news: [...news.PATCH_NOTES, ...news.PATCH_NOTES_ARCHIVE].slice(0, 6).map((n) => ({ version: n.version, date: n.date, title: n.title, emoji: n.emoji, changes: n.changes.map((c) => ({ icon: c.icon, text: c.text })) })),
   }
   writeFileSync('game/assets/web.json', JSON.stringify(data))
@@ -238,11 +239,13 @@ function exportMap(id) {
   }
 
   const items = (type) => data.items.filter((i) => i.type === type)
+  // Edificios amueblados: para poder entrar por su puerta.
+  const buildings = items('building').map((i) => ({ name: i.sign ?? '', x: i.x, y: world.itemY(i), z: i.z, rot: rad(i.rot), d: i.d ?? kit.BUILDING_DEFAULTS?.d ?? 14 }))
   const spawn = data.spawn ?? [0, 0]
   const info = {
     spawn, spawnY: world.heightAt(...spawn),
     terrain: data.terrain ?? 'river', ambient: data.ambient ?? 0, sunAz: data.sunAz ?? null, preset: data.preset ?? null,
-    signs, lights, npcs: castFor(data),
+    signs, lights, npcs: castFor(data), buildings,
     zones: items('zone').map((i) => ({ name: i.name, x: i.x, z: i.z, r: i.r, dark: i.dark ?? 0, y: world.heightAt(i.x, i.z) })),
     portals: items('portal').map((i) => ({ x: i.x, y: world.itemY(i), z: i.z })),
   }

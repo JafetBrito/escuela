@@ -21,6 +21,7 @@ func build() -> void:
 	data = JSON.parse_string(file)
 	spawn = Vector3(data.spawn[0], data.spawnY + 0.5, data.spawn[1])
 	zones = data.zones
+	buildings = data.buildings
 	dark = zones.filter(func(z): return z.dark > 0)
 	portals = data.portals
 	_geometry(base + ".glb")
