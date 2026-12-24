@@ -112,6 +112,25 @@ writeFileSync('game/assets/campus.glb', Buffer.concat([
   head(bin.length, 0x004e4942), bin,
 ]))
 const zones = data.items.filter((i) => i.type === 'zone').map((i) => ({ name: i.name, x: i.x, z: i.z, r: i.r }))
-writeFileSync('game/assets/campus.json', JSON.stringify({ spawn: data.spawn, signs, zones }))
-console.log(`campus.glb ${((28 + json.length + bin.length) / 1e6).toFixed(1)} MB · ${gltf.nodes.length} objetos · ${gltf.meshes.length} mallas · ${signs.length} letreros · ${zones.length} zonas`)
+// ── Personajes: mismo reparto que la web (VRPage, ringNpcs): el i-ésimo va al i-ésimo punto ──
+const reg = await vite.ssrLoadModule('/src/data/vrNpcRegistry.js')
+const { MASCOTS } = await vite.ssrLoadModule('/src/data/mascotRegistry.js')
+const seen = new Set()
+const cast = [reg.OLIVER_NPC, reg.EINSTEIN_NPC, reg.JAFET_NPC, reg.SHOPKEEPER_NPC, ...reg.VR_NPCS]
+  .filter((n) => !seen.has(n.id) && seen.add(n.id))
+const npcs = data.items.filter((i) => i.type === 'npc').flatMap((it, i) => {
+  const who = cast[i]
+  if (!who || who.id === 'oliver') return [] // tú ya eres Oliver
+  const path = MASCOTS.find((m) => m.id === who.mascotId)?.modelPath
+  const cat = !path || path.endsWith('orange_cat.glb') // sin modelo propio, la web también pone un gato
+  return [{
+    name: who.name, color: who.color ?? who.bubbleColor ?? '#fde68a', lines: who.lines ?? [who.dialogue],
+    x: it.x, y: world.itemY(it), z: it.z,
+    model: cat ? 'res://assets/oliver.glb' : `res://../public${path}`,
+    height: cat ? 0.9 : 1.8,
+    tint: path ? '#ffffff' : '#8fb4ff',
+  }]
+})
+writeFileSync('game/assets/campus.json', JSON.stringify({ spawn: data.spawn, signs, zones, npcs }))
+console.log(`campus.glb ${((28 + json.length + bin.length) / 1e6).toFixed(1)} MB · ${gltf.nodes.length} objetos · ${gltf.meshes.length} mallas · ${signs.length} letreros · ${zones.length} zonas · ${npcs.length} personajes`)
 await vite.close()

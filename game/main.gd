@@ -292,7 +292,7 @@ func _key(a: Key, b: Key) -> float:
 
 func _physics_process(delta: float) -> void:
 	var input := Vector2(_key(KEY_D, KEY_RIGHT) - _key(KEY_A, KEY_LEFT), _key(KEY_S, KEY_DOWN) - _key(KEY_W, KEY_UP))
-	if shot_path != "" and frame < 50:
+	if shot_path != "" and frame < 50 and _arg("walk", "1") == "1":
 		input = Vector2(-0.6, -1)
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw).limit_length()
 	var speed := run_speed if Input.is_physical_key_pressed(KEY_SHIFT) else walk_speed
@@ -322,7 +322,7 @@ func _process(_delta: float) -> void:
 	if shot_path == "":
 		return
 	frame += 1
-	if frame == 100:
+	if frame == int(_arg("frames", "100")):
 		get_viewport().get_texture().get_image().save_png(shot_path)
 		print("foto lista, Oliver en ", player.position, " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
