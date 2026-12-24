@@ -84,7 +84,7 @@ func _ready() -> void:
 	hp_bar = _bar(Color("#22c55e"), col)
 	energy_bar = _bar(Color("#3b82f6"), col)
 	xp_bar = _bar(Color("#f97316"), col)
-	xp_bar.max_value = 200
+	xp_bar.max_value = Game.XP_PER_LEVEL
 	tracker = _text(16)
 	tracker.position = Vector2(18, 150)
 
@@ -96,7 +96,7 @@ func _ready() -> void:
 	side.offset_top = 10
 	side.add_theme_constant_override("separation", 5)
 	add_child(side)
-	var buttons := [["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🎁", "daily", "Recompensa diaria (G)"],
+	var buttons := [["👤", "account", "Tu cuenta de la web"], ["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🎁", "daily", "Recompensa diaria (G)"],
 		["🎒", "bags", "Mochila (B)"], ["🛒", "shop", "Tienda (K)"], ["🐾", "mascot", "Tu mascota"], ["🗺️", "map", "Mapa (M)"],
 		["📜", "missions", "Misiones (J)"], ["🏫", "academy", "Escuelas y cursos (L)"], ["⚔️", "arena", "Arena"], ["🔊", "mute", "Silenciar la voz"]]
 	if dev:
@@ -211,8 +211,8 @@ func _build_panel() -> void:
 
 func _refresh() -> void:
 	var cls: Dictionary = Game.data.classes[Game.save["class"]] if Game.who == "jafet" else Game.oliver_class()
-	profile.text = "%s %s  ·  Nivel %d\n%s  ·  🪙 %d" % [cls.icon, Game.hero_name(), Game.level(), cls.name, Game.save.coins]
-	xp_bar.value = int(Game.save.xp) % 200
+	profile.text = "%s %s  ·  Nivel %d\n%s  ·  %s" % [cls.icon, Game.hero_name(), Game.level(), cls.name, Game.money(Game.save.coins)]
+	xp_bar.value = int(Game.save.xp) % Game.XP_PER_LEVEL
 	var lines: Array[String] = []
 	for m in Game.MISSIONS:
 		match Game.state(m.id):
@@ -363,6 +363,7 @@ func _menu() -> void:
 	_button("▶  Continuar", close, list)
 	_button("🗺️  Mapa: viajar a otro lugar", open.bind("map"), list)
 	_button("📜  Misiones", open.bind("missions"), list)
+	_button("👤  Cuenta de la web", open.bind("account"), list)
 	_button("🧑  Personaje", open.bind("character"), list)
 	_button("🎒  Mochila", open.bind("bags"), list)
 	_button("🐾  Mascota", open.bind("mascot"), list)
@@ -452,7 +453,7 @@ func _mods() -> void:
 		world.teleport(world.spawn)
 		close(), list)
 	_line("Inventario", 20, Color("#fdba74"))
-	_button("🪙 +10 000 monedas", func():
+	_button("🪙 +1🥇 de oro", func():
 		Game.save.coins = int(Game.save.coins) + 10000
 		Game.write(), list)
 	_button("🎒 Dame todos los objetos", func():

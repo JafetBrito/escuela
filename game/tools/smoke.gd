@@ -76,7 +76,7 @@ func _run() -> void:
 			await _press(pair[0])
 			if world.hud.current != pair[1]:
 				_check("tecla %s en %s" % [OS.get_keycode_string(pair[0]), id], false)
-		for panel in ["settings", "help", "character", "bags", "shop", "daily", "mascot", "achievements",
+		for panel in ["settings", "help", "account", "character", "bags", "shop", "daily", "mascot", "achievements",
 				"academy", "glossary", "news", "arena"]:
 			world.hud.open(panel)
 			await process_frame

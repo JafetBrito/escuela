@@ -38,10 +38,25 @@ progreso. En el campus, a la puerta de cada academia, **E** entra a su escuela.
 El contenido sale de las migraciones de `supabase/`, así que no hace falta
 iniciar sesión; lo que solo exista en tu base de datos no aparece.
 
+### Tu cuenta de la web (botón 👤)
+
+Entra con correo y contraseña o con Google y **trae** tu nivel, monedas,
+mochila, equipo, mascota y clases completadas. Solo lee: no escribe en la
+cuenta. La contraseña no se guarda; el token de renovación queda cifrado en el
+PC si dejas marcado «Mantener la sesión».
+
+Para que Google funcione hay que añadir una vez, en Supabase → Authentication →
+URL Configuration → Redirect URLs:
+
+    http://127.0.0.1:54545/callback
+
+Se prueba sin red, contra un servidor falso:
+
+    godot --headless --path game -s res://tools/test_account.gd -- --smoke
+
 El mismo comando de exportación pasa al juego las clases, habilidades, tienda,
 preguntas, cursos y novedades de `src/data/`. Cursos, biblioteca, tareas o
-foro se abren en el navegador. La partida del juego es local: todavía no se
-sincroniza con la cuenta de la web.
+foro se abren en el navegador. Lo que ganas en el juego se queda en tu PC.
 
 Pruebas (terminan solas y dicen `TODO OK`):
 

@@ -38,6 +38,11 @@ function modelFor(path) {
 const plain = (html) => (html ?? '').replace(/<\/(p|h\d|li|ul|ol)>/g, '\n').replace(/<li>/g, '• ').replace(/<[^>]+>/g, '')
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim()
 
+function supabaseConfig() {
+  const source = readFileSync('src/services/supabase/client.js', 'utf8')
+  return { url: source.match(/https:\/\/[a-z0-9]{10,}\.supabase\.co/)[0], key: source.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/)[0] }
+}
+
 async function exportData() {
   mkdirSync('game/assets/models', { recursive: true })
   const d = (f) => load(`data/${f}`)
@@ -72,6 +77,10 @@ async function exportData() {
   const sold = new Set(shop.SHOP_ITEMS.map((s) => s.mascotId).filter(Boolean))
   const data = {
     site,
+    // La llave anónima es pública (va en la web); quien protege los datos son las políticas RLS.
+    supabase: supabaseConfig(),
+    // La web guarda los objetos por número ("entry"): se traducen a su nombre.
+    entries: Object.fromEntries(Object.entries(JSON.parse(readFileSync('src/data/itemDb/ids.json', 'utf8'))).map(([k, e]) => [e, k])),
     avatars: [
       ...game.PLAYER_AVATARS.map((a) => ({ id: a.id, icon: a.icon, name: a.label, model: modelFor(a.modelPath), rot: a.modelRotationY ?? 0, tint: a.color })),
       { id: 'profesor', icon: '🧙', name: 'Jafet (profesor)', model: modelFor('/MODELOS 3D/NPC/mage_elder.glb'), rot: 0, tint: '#818cf8' },

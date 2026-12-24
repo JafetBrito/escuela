@@ -120,6 +120,7 @@ export function exportCourses(site, catalog) {
     const meta = catalog.find((m) => m.id === c.id)
     if (!meta || !c.modules?.length) continue
     const lessons = [...c.modules].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((m) => ({
+      id: m.id,
       title: m.title,
       description: markdown(m.description),
       blocks: /<[a-z]/i.test(m.content ?? '') ? toBlocks(m.content, site) : m.content ? [{ t: 'text', v: markdown(m.content) }] : [],

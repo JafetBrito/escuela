@@ -59,6 +59,47 @@ func _stats(item: Dictionary) -> String:
 	return "  ".join(stats.map(func(st): return "%s %s" % [st.value, st.label]))
 
 
+# ── Cuenta de la web ──
+func _account() -> void:
+	title.text = "👤 Tu cuenta de la web"
+	if not Account.changed.is_connected(_account_changed):
+		Account.changed.connect(_account_changed)
+	if Account.message != "":
+		_line(Account.message, 18, ORANGE)
+	if Account.signed_in():
+		_line("Sesión iniciada: %s" % str(Account.user.get("email", "")))
+		if Game.save.web.has("at"):
+			_line("Última carga: %s" % Game.save.web.at, 15, DIM)
+		_button("🔄  Traer mi progreso ahora", Account.sync, list).disabled = Account.busy
+		_button("🚪  Cerrar sesión en el juego", Account.sign_out, list)
+	else:
+		var email := _field("Correo", false)
+		var password := _field("Contraseña", true)
+		var enter := func():
+			var secret := password.text
+			password.clear()
+			Account.sign_in(email.text, secret)
+		password.text_submitted.connect(func(_t): enter.call())
+		_button("Entrar y traer mi progreso", enter, list, 19).disabled = Account.busy
+		_button("G  Continuar con Google", Account.google, list).disabled = Account.busy
+		_check("Mantener la sesión en este PC", Game.setting("remember", true), func(on): Game.set_setting("remember", on))
+	_line("El juego solo LEE tu cuenta: nivel, monedas, mochila, equipo, mascota y clases completadas. No cambia nada en la web. La contraseña no se guarda.", 15, DIM)
+
+
+func _account_changed() -> void:
+	if current == "account":
+		_redraw()
+
+
+func _field(hint: String, secret: bool) -> LineEdit:
+	var edit := LineEdit.new()
+	edit.placeholder_text = hint
+	edit.secret = secret
+	edit.custom_minimum_size.y = 40
+	list.add_child(edit)
+	return edit
+
+
 # ── Ficha del personaje ──
 func _character() -> void:
 	title.text = "🧑 Personaje"
@@ -75,7 +116,7 @@ func _character() -> void:
 			Game.write())
 	edit.text_submitted.connect(func(_t): edit.release_focus())
 	row.add_child(edit)
-	_line("Nivel %d  ·  %d XP  ·  ❤️ %d  ·  🪙 %d" % [Game.level(), Game.save.xp, Game.max_hp(), Game.save.coins])
+	_line("Nivel %d  ·  %d XP  ·  ❤️ %d  ·  %s" % [Game.level(), Game.save.xp, Game.max_hp(), Game.money(Game.save.coins)])
 	_head("Tu avatar")
 	_tabs(Game.data.avatars.map(func(a): return [a.id, "%s %s" % [a.icon, a.name]]), Game.save.avatar, _pick.bind("avatar"))
 	_head("Tu clase (cambia también la de Oliver)")
@@ -122,7 +163,7 @@ func _mascot() -> void:
 # ── Mochila ──
 func _bags() -> void:
 	title.text = "🎒 Mochila"
-	_line("🪙 %d monedas" % int(Game.save.coins), 18, ORANGE)
+	_line("Tienes " + Game.money(Game.save.coins), 18, ORANGE)
 	for id in Game.save["items"]:
 		var item := Game.item_info(id)
 		var count := int(Game.save["items"][id])
@@ -167,7 +208,7 @@ func _use(id: String) -> void:
 # ── Tienda (monedas del juego) ──
 func _shop() -> void:
 	title.text = "🛒 Tienda de Korin"
-	_line("Tienes 🪙 %d. Se ganan con misiones, bugs, duelos y la recompensa diaria." % int(Game.save.coins), 17, ORANGE)
+	_line("Tienes %s. Se gana con clases, misiones, bugs, duelos y la recompensa diaria." % Game.money(Game.save.coins), 17, ORANGE)
 	_tabs([["cosmetic", "✨ Cosméticos"], ["mascot", "🐾 Mascotas"], ["object", "🧰 Objetos"], ["prompt", "📝 Prompts"]], shop_tab, func(t):
 		shop_tab = t
 		_redraw())
@@ -176,7 +217,7 @@ func _shop() -> void:
 		if item.kind != shop_tab or not item.has("price"):
 			continue
 		var owned := Game.owns(id)
-		_row("%s %s\n%s %s" % [item.icon, item.name, item.description, _stats(item)], "En tu mochila" if owned else "🪙 %d" % int(item.price),
+		_row("%s %s\n%s %s" % [item.icon, item.name, item.description, _stats(item)], "En tu mochila" if owned else Game.money(item.price),
 			func():
 				if Game.buy(id):
 					notify("Compraste %s %s" % [item.icon, item.name])
@@ -193,11 +234,11 @@ func _daily() -> void:
 		var r: Dictionary = Game.data.daily[i]
 		var today: bool = i == (streak - 1) % Game.data.daily.size()
 		var taken: bool = i < (streak - 1) % Game.data.daily.size() or (today and not waiting)
-		_row("%s %s — 🪙 %d  +%d XP\n%s" % [r.icon, r.label, r.coins, r.xp, r.desc], "Reclamar" if today and waiting else "✓" if taken else "",
+		_row("%s %s — %s  +%d XP\n%s" % [r.icon, r.label, Game.money(r.coins), r.xp, r.desc], "Reclamar" if today and waiting else "✓" if taken else "",
 			func():
 				var got := Game.claim_daily()
 				if not got.is_empty():
-					notify("🎁 +%d monedas  +%d XP" % [got.coins, got.xp])
+					notify("🎁 +%s  +%d XP" % [Game.money(got.coins), got.xp])
 				_redraw(), today and waiting, Color.WHITE if today else DIM)
 
 

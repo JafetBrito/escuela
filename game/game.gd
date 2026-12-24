@@ -38,11 +38,13 @@ const MISSIONS := [
 const STARTER := ["gorra_estudiante", "chaqueta_campus", "guantes_basicos", "tenis_campus",
 	"garra_juguete", "gorro_tejido", "collar_cascabel", "mochila_mini"]
 
+const XP_PER_LEVEL := 500
+
 var map_id := "campus"
 var save_path := "user://save.json"
 var save := {"xp": 0, "coins": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {},
 	"name": "Jafet", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
-	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}}
+	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}, "mascots": [], "web": {}}
 var mods := {}
 var data := {}  # datos de la web (game/assets/web.json)
 var who := "jafet"  # a quién controlas: "jafet" o "oliver"
@@ -64,7 +66,7 @@ func _ready() -> void:
 	map_id = arg("map", "campus")
 	if not MAPS.has(map_id):
 		map_id = "campus"
-	if arg("selftest", "") != "" or arg("shot", "") != "" or arg("smoke", "") != "":
+	if testing():
 		save_path = "user://save_test.json"  # fotos y pruebas no tocan tu partida
 		return
 	if not FileAccess.file_exists(save_path):
@@ -72,6 +74,10 @@ func _ready() -> void:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if parsed is Dictionary:
 		save.merge(parsed, true)
+
+
+func testing() -> bool:
+	return arg("selftest", "") != "" or arg("shot", "") != "" or arg("smoke", "") != ""
 
 
 # Argumentos tras "--": --clave=valor (para pruebas y para el programa de escritorio).
@@ -114,7 +120,19 @@ func goto(id: String) -> void:
 
 # ── Experiencia y misiones ──
 func level() -> int:
-	return 1 + int(save.xp) / 200
+	return mini(99, 1 + int(save.xp) / XP_PER_LEVEL)  # como en la web
+
+
+# El dinero de la web: 100 cobre = 1 plata, 100 plata = 1 oro.
+func money(amount: Variant) -> String:
+	var n := maxi(0, int(amount))
+	var parts: Array[String] = []
+	if n >= 10000:
+		parts.append("%d🥇" % (n / 10000))
+	if n >= 100:
+		parts.append("%d🥈" % (n % 10000 / 100))
+	parts.append("%d🥉" % (n % 100))
+	return " ".join(parts)
 
 
 func add_xp(amount: int) -> void:
@@ -182,7 +200,7 @@ func talk(npc: String) -> String:
 				add_xp(m.xp)
 				save.coins = int(save.coins) + m.xp * 10
 				write()
-				return "¡Muy bien hecho! Completaste «%s».  +%d XP  +%d monedas" % [m.title, m.xp, m.xp * 10]
+				return "¡Muy bien hecho! Completaste «%s».  +%d XP  +%s" % [m.title, m.xp, money(m.xp * 10)]
 			"":
 				save.missions[m.id] = {"state": "active", "got": []}
 				write()
@@ -261,7 +279,7 @@ func mascot() -> Dictionary:
 
 
 func mascot_unlocked(m: Dictionary) -> bool:
-	if not m.sold:
+	if not m.sold or save.mascots.any(func(i): return int(i) == int(m.id)):
 		return true
 	for id in save["items"]:
 		if int(data["items"].get(id, {}).get("mascot", -1)) == int(m.id):
@@ -311,10 +329,10 @@ func complete_lesson(id: String, index: int, total: int) -> bool:
 	save.courses[id] = done
 	save.coins = int(save.coins) + 50
 	add_xp(20)
-	toast.emit("📘 Clase completada  +20 XP  +50 monedas")
+	toast.emit("📘 Clase completada  +20 XP  +50🥉")
 	if done.size() >= total:
 		save.coins = int(save.coins) + 500
-		toast.emit("🎓 ¡Curso completado!  +500 monedas")
+		toast.emit("🎓 ¡Curso completado!  +5🥈")
 	write()
 	return true
 
@@ -370,3 +388,105 @@ func achievements() -> Array:
 		["🔥", "Constante", "Racha de 7 días en la recompensa diaria.", int(save.daily.streak) >= 7],
 		["⭐", "Veterano", "Llega al nivel 10.", level() >= 10],
 	]
+
+
+# ── Progreso de la web ──
+func _map_of(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+
+func _list_of(value: Variant) -> Array:
+	return value if value is Array else []
+
+
+# "3.0" y 3 son el mismo id (JSON trae los números con decimales).
+func _id_text(value: Variant) -> String:
+	return str(int(value)) if value is float or value is int else str(value)
+
+
+func _item_key(ref: Variant) -> String:
+	var text := _id_text(ref)
+	return data.entries.get(text, text)
+
+
+# Primera vez con una cuenta: te quedas con lo mayor entre la web y el juego.
+# Después: se suma lo que hayas ganado (o gastado) en la web desde la última vez,
+# sin perder lo que ganaste jugando.
+func import_web(snap: Dictionary, display_name: String, uid: String) -> String:
+	var last: Dictionary = save.web
+	var first: bool = last.get("uid", "") != uid
+	var game := _map_of(snap.get("gameState"))
+	var player := _map_of(game.get("player"))
+
+	var nick = player.get("nickname")
+	var chosen: String = nick if nick is String and nick != "" else display_name
+	if chosen != "":
+		save.name = chosen.left(18)
+	if data.avatars.any(func(a): return a.id == player.get("avatarId")):
+		save.avatar = player.avatarId
+	if data.classes.has(str(player.get("class"))):
+		save["class"] = str(player["class"])
+	var mascot_id = snap.get("selectedMascotId")
+	if mascot_id is float and data.mascots.any(func(m): return int(m.id) == int(mascot_id)):
+		save.mascot = int(mascot_id)
+	if snap.get("selectedSkinId") is String:
+		save.skin = snap.selectedSkinId
+	save.mascots = _list_of(snap.get("unlockedMascots"))
+
+	var web_xp := int(snap.xp) if snap.get("xp") is float else 0
+	var web_coins := int(snap.coins) if snap.get("coins") is float else 50000  # con lo que empieza la web
+	if first:
+		save.xp = maxi(int(save.xp), web_xp)
+		save.coins = maxi(int(save.coins), web_coins)
+	else:
+		save.xp = int(save.xp) + maxi(0, web_xp - int(last.get("xp", 0)))
+		save.coins = maxi(0, int(save.coins) + web_coins - int(last.get("coins", 0)))
+
+	var bags := _map_of(snap.get("bags"))
+	for ref in _list_of(snap.get("purchasedItems")) + _list_of(bags.get("player")) + _list_of(bags.get("oliver")):
+		var item := _item_key(ref)
+		if data["items"].has(item) and not owns(item):
+			save["items"][item] = 1
+	for found in _list_of(snap.get("collectionItems")):
+		if found is Dictionary and found.has("id"):
+			var item := str(found.id)
+			if not data["items"].has(item):
+				save.loot[item] = {"name": str(found.get("name", item)), "icon": str(found.get("icon", "❔")),
+					"rarity": str(found.get("rarity", "common")), "description": str(found.get("description", "")), "kind": "loot"}
+			if not owns(item):
+				save["items"][item] = 1
+	var worn := _map_of(snap.get("equippedItems"))
+	for owner in ["player", "oliver"]:
+		for ref in _map_of(worn.get(owner)).values():
+			var item := _item_key(ref) if ref != null else ""
+			if data["items"].has(item):
+				if not owns(item):
+					save["items"][item] = 1
+				if not item in save.equipped:
+					equip(item)
+
+	var lessons := 0
+	var progress := _map_of(snap.get("progress"))
+	for course in data.courses:
+		var finished := _list_of(_map_of(progress.get(course.id)).get("moduleProgress")) \
+			.filter(func(m): return m is Dictionary and m.get("completed") == true) \
+			.map(func(m): return _id_text(m.get("moduleId")))
+		if finished.is_empty():
+			continue
+		var content = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % course.id))
+		var done := lessons_done(course.id).map(func(n): return int(n))
+		for i in _list_of(content).size():
+			if _id_text(content[i].id) in finished:
+				lessons += 1
+				if not i in done:
+					done.append(i)
+		save.courses[course.id] = done
+
+	var daily := _map_of(snap.get("dailyRewards"))
+	var claimed = daily.get("lastClaimDate")
+	if claimed is String and claimed > str(save.daily.last):
+		save.daily = {"last": claimed, "streak": int(daily.get("streak", 1))}
+
+	save.web = {"uid": uid, "xp": web_xp, "coins": web_coins, "at": Time.get_datetime_string_from_system(false, true)}
+	write()
+	return "Listo: nivel %d, %s y %d clase(s) completada(s) en la web." % [level(), money(save.coins), lessons]
