@@ -7,7 +7,9 @@ extends Node3D
 # ponytail: la naturaleza (Kenney, CC0) se lee de ../public para no duplicarla;
 # al exportar un instalador habrá que copiarla dentro de game/.
 const NATURE := "res://../public/MODELOS 3D/MAPA MUNDO/"
-const RADIUS := 17.0  # borde de la plaza
+var radius := 17.0  # borde caminable
+var walk_speed := 3.2
+var run_speed := 6.5
 
 var player: CharacterBody3D
 var cat: Node3D
@@ -17,19 +19,27 @@ var pitch := -0.32
 var walk_time := 0.0
 var cache := {}
 var shot_path := ""
+var environment: Environment
+var sun_light: DirectionalLight3D
 var frame := 0
 
 
 func _ready() -> void:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--shot="):
-			shot_path = a.trim_prefix("--shot=")
+	shot_path = _arg("shot", "")
 	_sky_and_light()
 	_ground()
 	_fountain()
 	_garden()
 	_player()
 	_hud()
+
+
+# Argumentos tras "--": --clave=valor (para las fotos de prueba).
+func _arg(key: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % key):
+			return a.trim_prefix("--%s=" % key)
+	return fallback
 
 
 func _sky_and_light() -> void:
@@ -49,6 +59,7 @@ func _sky_and_light() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color("#e8c3a8")
 	env.fog_density = 0.004
+	environment = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -58,6 +69,7 @@ func _sky_and_light() -> void:
 	sun.light_energy = 0.85
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 50.0
+	sun_light = sun
 	add_child(sun)
 
 
@@ -231,6 +243,9 @@ func _player() -> void:
 	arm.margin = 0.2
 	arm.add_excluded_object(player.get_rid())
 	add_child(arm)
+	yaw = float(_arg("yaw", str(yaw)))
+	pitch = float(_arg("pitch", str(pitch)))
+	arm.spring_length = float(_arg("dist", str(arm.spring_length)))
 	var cam := Camera3D.new()
 	cam.fov = 65.0
 	arm.add_child(cam)
@@ -280,7 +295,7 @@ func _physics_process(delta: float) -> void:
 	if shot_path != "" and frame < 50:
 		input = Vector2(-0.6, -1)
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw).limit_length()
-	var speed := 6.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.2
+	var speed := run_speed if Input.is_physical_key_pressed(KEY_SHIFT) else walk_speed
 	player.velocity.x = dir.x * speed
 	player.velocity.z = dir.z * speed
 	if not player.is_on_floor():
@@ -288,7 +303,7 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_physical_key_pressed(KEY_SPACE):
 		player.velocity.y = 6.0
 	player.move_and_slide()
-	var flat := Vector2(player.position.x, player.position.z).limit_length(RADIUS)
+	var flat := Vector2(player.position.x, player.position.z).limit_length(radius)
 	player.position = Vector3(flat.x, player.position.y, flat.y)
 
 	# El modelo no trae animaciones: el paso se simula con rebote y balanceo.
