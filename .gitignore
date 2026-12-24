@@ -50,5 +50,4 @@ desktop/src-tauri/gen/
 
 # Godot (caché del editor)
 game/.godot/
-game/assets/campus.glb
-game/assets/campus.json
+game/assets/maps/

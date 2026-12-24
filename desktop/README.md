@@ -16,15 +16,25 @@ Necesita internet: cuentas, cursos y progreso vienen de Supabase.
 
 La primera compilación tarda varios minutos.
 
-## Escenas 3D (Godot)
-Menú **Jugar**. El campus se genera antes (una vez, y cada vez que cambie el mapa),
-desde la raíz del repo:
+## Mundo 3D (Godot)
 
-    node game/tools/export-campus.mjs
+Menú **Jugar**. Los mapas se generan antes (una vez, y cada vez que cambie un
+mapa de la web):
+
+    node game/tools/export-maps.mjs
 
 Necesita [Godot 4.8](https://godotengine.org) en
 `%USERPROFILE%\Tools\Godot\` o la variable `GODOT_BIN` con la ruta del `.exe`.
-Las escenas están en `../game/`; también se abre con `godot --path game`.
+El juego está en `../game/`; también se abre con `godot --path game`.
+
+En el juego: WASD, Espacio, Shift, C (agacharse), E (hablar), M (mapa),
+J (misiones), H (ocultar interfaz), Esc (menú) y F1 (mods de desarrollador,
+solo en compilaciones de depuración).
+
+Pruebas (terminan solas y dicen `TODO OK`):
+
+    godot --headless --path game -- --map=course --selftest
+    godot --headless --path game -s res://tools/smoke.gd -- --smoke
 
 ## Antes del instalador
 `npm run build` empaqueta todo `dist/`. Falta excluir `dist/proyecto` (no
