@@ -38,12 +38,15 @@ progreso. En el campus, a la puerta de cada academia, **E** entra a su escuela.
 El contenido sale de las migraciones de `supabase/`, así que no hace falta
 iniciar sesión; lo que solo exista en tu base de datos no aparece.
 
+**Para abrirla:** doble clic en `Abrir Oliver Academy.bat` (raíz del repo).
+
 ### Entrar al campus desde la app
 
 Dentro de la app, los accesos al 3D de la web (Campus, Salón, academias…) abren
 el **juego** con la sesión que ya tienes: la app le pasa solo el pase temporal
 (una hora), nunca tu contraseña. En el navegador todo sigue igual. Las rutas
-están en `src/components/desktop/gameRoute.js`.
+están en `src/components/appShell/gameRoute.js` (la carpeta no puede llamarse `desktop`:
+Vite ignora los cambios en cualquier carpeta con ese nombre).
 
 ### Juego y web en la misma app
 

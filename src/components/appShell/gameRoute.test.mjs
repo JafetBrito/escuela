@@ -1,4 +1,4 @@
-// node src/components/desktop/gameRoute.test.mjs
+// node src/components/appShell/gameRoute.test.mjs
 import assert from 'node:assert/strict'
 import { gameRoute } from './gameRoute.js'
 

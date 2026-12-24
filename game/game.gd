@@ -40,6 +40,8 @@ const STARTER := ["gorra_estudiante", "chaqueta_campus", "guantes_basicos", "ten
 	"garra_juguete", "gorro_tejido", "collar_cascabel", "mochila_mini"]
 
 const XP_PER_LEVEL := 500
+# La web manda códigos (sus textos se traducen solos).
+const ZONE_CODES := {"ia": "Academia de IA", "filosofia": "Academia de Filosofía"}
 
 var map_id := "campus"
 var save_path := "user://save.json"
@@ -67,7 +69,11 @@ func _ready() -> void:
 	map_id = arg("map", "campus")
 	if not MAPS.has(map_id):
 		map_id = "campus"
-	pending_zone = {"ia": "Academia de IA", "filosofia": "Academia de Filosofía"}.get(arg("zone", ""), "")
+	pending_zone = ZONE_CODES.get(arg("zone", ""), "")
+	var key := OS.get_environment("OLIVER_KEY")
+	OS.unset_environment("OLIVER_KEY")
+	if arg("app", "") != "" and key != "":
+		listen_app(key)
 	if testing():
 		save_path = "user://save_test.json"  # fotos y pruebas no tocan tu partida
 		return
@@ -528,3 +534,53 @@ func import_web(snap: Dictionary, display_name: String, uid: String) -> String:
 	save.web = {"uid": uid, "xp": web_xp, "coins": web_coins, "at": Time.get_datetime_string_from_system(false, true)}
 	write()
 	return "Listo: nivel %d, %s y %d clase(s) completada(s) en la web." % [level(), money(save.coins), lessons]
+
+
+# ── Órdenes de la app de escritorio ──
+# Si vuelves a entrar al campus con el juego abierto, la app lo pide por un puerto
+# de este PC, con la clave que ella misma le dio al abrirlo.
+var app_inbox: TCPServer
+var app_key := ""
+
+
+func listen_app(key: String) -> void:
+	app_inbox = TCPServer.new()
+	if app_inbox.listen(0, "127.0.0.1") != OK:
+		app_inbox = null
+		return
+	app_key = key
+	print("OLIVER_PORT:%d" % app_inbox.get_local_port())
+
+
+func _process(_delta: float) -> void:
+	if app_inbox != null and app_inbox.is_connection_available():
+		_hear(app_inbox.take_connection())
+
+
+func _hear(peer: StreamPeerTCP) -> void:
+	var text := ""
+	for i in 120:
+		peer.poll()
+		if peer.get_available_bytes() > 0:
+			text += peer.get_utf8_string(peer.get_available_bytes())
+		if "\n" in text or text.length() > 8000:
+			break
+		await get_tree().process_frame
+	peer.disconnect_from_host()
+	app_order(text.get_slice("\n", 0))
+
+
+# "clave<tab>mapa<tab>zona<tab>pase"
+func app_order(line: String) -> void:
+	var parts := line.split("\t")
+	if parts.size() != 4 or app_key == "" or parts[0] != app_key or not MAPS.has(parts[1]):
+		return
+	if parts[3] != "" and (Account.renew == "" or not Account.signed_in()):
+		Account.adopt(parts[3])  # pase nuevo: el anterior caduca en una hora
+	if parts[1] != map_id or parts[2] != "":
+		pending_zone = ZONE_CODES.get(parts[2], "")
+		goto(parts[1])
+	var window := get_window()
+	if window.mode == Window.MODE_MINIMIZED:
+		window.mode = Window.MODE_WINDOWED
+	window.grab_focus()

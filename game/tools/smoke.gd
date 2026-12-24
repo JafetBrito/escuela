@@ -84,6 +84,25 @@ func _classroom(world: Node, game: Node) -> void:
 	_check("terminar la clase la guarda", not game.save.courses.is_empty())
 
 
+# Las órdenes de la app: por el puerto real, con clave buena y mala.
+func _app_link(game: Node) -> void:
+	game.goto("plaza")
+	await _wait(60)
+	game.listen_app("clave")
+	for order in [["mala", "plaza"], ["clave", "salon"]]:
+		var app := StreamPeerTCP.new()
+		app.connect_to_host("127.0.0.1", game.app_inbox.get_local_port())
+		for i in 60:
+			await process_frame
+			app.poll()
+			if app.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+				break
+		app.put_data(("%s\tsalon\t\t\n" % order[0]).to_utf8_buffer())
+		await _wait(90)
+		_check("orden de la app con clave %s: estás en %s" % [order[0], game.map_id], game.map_id == order[1])
+	game.app_inbox.stop()
+
+
 func _run() -> void:
 	await process_frame
 	var game := root.get_node("Game")
@@ -133,5 +152,6 @@ func _run() -> void:
 		await _press(KEY_TAB)
 		_check("%s: Tab cambia a Oliver" % id, game.who != "jafet" or id == "course")
 		await _press(KEY_1)
+	await _app_link(game)
 	print("Resultado: %s" % ("TODO OK" if failures == 0 else "%d FALLAS" % failures))
 	quit(1 if failures else 0)

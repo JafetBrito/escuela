@@ -31,7 +31,7 @@ function LaunchGame({ target, onWeb }) {
       // ni el token que renueva la sesión.
       const { data } = (await supabase?.auth.getSession()) ?? { data: {} }
       await window.__TAURI__.core.invoke('play', { map: target.map, zone: target.zone, token: data.session?.access_token ?? null })
-      setStatus('El juego se abrió en su propia ventana, con tu cuenta.')
+      setStatus('Listo: el juego está en su propia ventana, con tu cuenta.')
     } catch (error) {
       setStatus(String(error))
     }
@@ -49,7 +49,7 @@ function LaunchGame({ target, onWeb }) {
       <p className="text-5xl">🎮</p>
       <p className="max-w-md text-lg">{status}</p>
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" className={button} onClick={launch}>Abrir de nuevo</button>
+        <button type="button" className={button} onClick={launch}>Ir al juego</button>
         <button type="button" className={button} onClick={() => navigate('/dashboard')}>Volver a la web</button>
         <button type="button" className={button} onClick={onWeb}>Ver el 3D anterior</button>
       </div>

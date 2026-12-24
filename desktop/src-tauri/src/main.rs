@@ -2,10 +2,13 @@
 // más las escenas 3D hechas en Godot (carpeta game/).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io::{BufRead, BufReader};
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::{AppHandle, Manager, Url};
 
@@ -32,8 +35,42 @@ fn show_page(app: &AppHandle, line: &str) {
 
 const MAPS: [&str; 7] = ["campus", "hospital", "santuario", "caverna", "oficinas", "salon", "course"];
 
-// Un solo juego a la vez: dos se pisarían la partida guardada.
-static GAME: Mutex<Option<Child>> = Mutex::new(None);
+// Un solo juego a la vez (dos se pisarían la partida). Si ya está abierto, se le
+// pide por su puerto local que viaje y se ponga delante.
+struct Running {
+    child: Child,
+    port: Arc<Mutex<Option<u16>>>,
+    key: String,
+}
+static GAME: Mutex<Option<Running>> = Mutex::new(None);
+
+// Windows solo deja ponerse delante a quien tiene permiso del programa activo.
+#[cfg(windows)]
+fn let_it_come_front(pid: u32) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn AllowSetForegroundWindow(pid: u32) -> i32;
+    }
+    unsafe { AllowSetForegroundWindow(pid) };
+}
+#[cfg(not(windows))]
+fn let_it_come_front(_pid: u32) {}
+
+fn order(key: &str, map: &str, zone: Option<&str>, token: Option<&str>) -> String {
+    // Sin tabuladores ni saltos dentro de los campos: son los separadores.
+    let clean = |text: Option<&str>| text.unwrap_or("").replace(['\t', '\n', '\r'], "");
+    format!("{key}\t{map}\t{}\t{}\n", clean(zone), clean(token))
+}
+
+impl Running {
+    fn send(&self, map: &str, zone: Option<&str>, token: Option<&str>) -> Result<(), String> {
+        let port = self.port.lock().map_err(|e| e.to_string())?.ok_or("El juego todavía se está abriendo.")?;
+        let_it_come_front(self.child.id());
+        TcpStream::connect(("127.0.0.1", port))
+            .and_then(|mut stream| stream.write_all(order(&self.key, map, zone, token).as_bytes()))
+            .map_err(|e| format!("El juego no responde: {e}"))
+    }
+}
 
 // ponytail: rutas de desarrollo (tu Godot y el repo). El instalador tendrá que
 // traer el juego ya exportado y lanzar ese .exe.
@@ -42,8 +79,10 @@ fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> 
         return Err("Ese lugar no existe en el juego.".into());
     }
     let mut running = GAME.lock().map_err(|e| e.to_string())?;
-    if running.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None))) {
-        return Err("El juego ya está abierto: cambia de lugar con su mapa (M).".into());
+    if let Some(game) = running.as_mut() {
+        if matches!(game.child.try_wait(), Ok(None)) {
+            return game.send(map, zone, token);
+        }
     }
     let godot = std::env::var_os("GODOT_BIN").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
@@ -55,20 +94,31 @@ fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> 
     if let Some(zone) = zone {
         command.arg(format!("--zone={zone}"));
     }
+    // Solo quien sabe esta clave puede darle órdenes al juego.
+    let key = format!("{:016x}", RandomState::new().build_hasher().finish());
+    command.env("OLIVER_KEY", &key);
     // El pase de tu sesión va por el entorno: los argumentos los ve cualquier programa.
     command.env_remove("OLIVER_TOKEN").stdout(Stdio::piped());
     if let Some(token) = token {
         command.env("OLIVER_TOKEN", token);
     }
     let mut child = command.spawn().map_err(|e| format!("No se pudo abrir Godot en {}: {e}", godot.display()))?;
+    let port = Arc::new(Mutex::new(None));
+    let found = port.clone();
     if let Some(out) = child.stdout.take() {
         std::thread::spawn(move || {
             for line in BufReader::new(out).split(b'\n').map_while(Result::ok) {
-                show_page(&app, &String::from_utf8_lossy(&line));
+                let line = String::from_utf8_lossy(&line);
+                if let Some(number) = line.trim_end().strip_prefix("OLIVER_PORT:") {
+                    if let Ok(mut port) = found.lock() {
+                        *port = number.parse().ok();
+                    }
+                }
+                show_page(&app, &line);
             }
         });
     }
-    *running = Some(child);
+    *running = Some(Running { child, port, key });
     Ok(())
 }
 
@@ -121,5 +171,10 @@ mod tests {
         assert_eq!(page("OLIVER_OPEN://otro.sitio/x").unwrap(), "http://localhost:5173//otro.sitio/x");
         assert_eq!(page("OLIVER_OPEN:https://otro.sitio"), None);
         assert_eq!(page("Godot Engine v4.8"), None);
+    }
+
+    #[test]
+    fn la_orden_no_admite_separadores_colados() {
+        assert_eq!(order("k", "campus", Some("ia\tx"), None), "k\tcampus\tiax\t\n");
     }
 }
