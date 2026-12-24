@@ -1,5 +1,5 @@
 # Cuenta de la web (autoload "Account"): inicia sesión en Supabase y TRAE el
-# progreso. Solo lee: nunca escribe en tu cuenta.
+# progreso. Lo único que escribe son las clases que completas aquí.
 # La contraseña no se guarda; si eliges mantener la sesión, se guarda el token
 # de renovación cifrado en este PC.
 extends Node
@@ -21,6 +21,7 @@ var message := ""
 var server: TCPServer
 var verifier := ""
 var waiting := 0.0
+var pushing := false
 var studied := false  # abriste la web: al volver al juego, se trae lo nuevo
 
 
@@ -131,7 +132,44 @@ func restore() -> void:
 	changed.emit()
 
 
+# Las clases completadas aquí van al buzón de la cuenta (user_metadata) y la web
+# las suma a tu progreso. Si se escribieran en el progreso, la web abierta las
+# pisaría al guardar.
+func push_lessons() -> void:
+	if pushing or not signed_in() or Game.save.pending.is_empty():
+		return
+	pushing = true
+	var sent: Dictionary = Game.save.pending.duplicate(true)
+	var answer := await _request(HTTPClient.METHOD_GET, "/auth/v1/user", null, access)
+	if answer.code in [401, 403] and await _renew_with(renew):
+		answer = await _request(HTTPClient.METHOD_GET, "/auth/v1/user", null, access)
+	if answer.code == 200 and answer.data is Dictionary:
+		var meta = answer.data.get("user_metadata")
+		var inbox: Dictionary = meta.game_lessons if meta is Dictionary and meta.get("game_lessons") is Dictionary else {}
+		for id: String in sent:
+			var list: Array = inbox[id] if inbox.get(id) is Array else []
+			for module in sent[id]:
+				if not module in list:
+					list.append(module)
+			inbox[id] = list
+		answer = await _request(HTTPClient.METHOD_PUT, "/auth/v1/user", {"data": {"game_lessons": inbox}}, access)
+	pushing = false
+	if answer.code != 200:
+		_say("Tus clases siguen en este PC; se guardarán en la web más tarde. " + _error(answer))
+		return
+	for id: String in sent:
+		var left: Array = Game.save.pending.get(id, []).filter(func(m): return not m in sent[id])
+		if left.is_empty():
+			Game.save.pending.erase(id)
+		else:
+			Game.save.pending[id] = left
+	Game.write()
+	Game.toast.emit("☁️ Clase guardada en tu cuenta de la web")
+	push_lessons()  # las que completaste mientras tanto
+
+
 func sync() -> void:
+	await push_lessons()
 	var path: String = "/rest/v1/profiles?select=display_name,snapshot&id=eq." + str(user.get("id", "")).uri_encode()
 	var answer := await _request(HTTPClient.METHOD_GET, path, null, access)
 	if answer.code == 401 and await _renew_with(renew):

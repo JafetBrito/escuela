@@ -60,8 +60,11 @@ de `public/`.
 ### Tu cuenta de la web (botón 👤)
 
 Entra con correo y contraseña o con Google y **trae** tu nivel, monedas,
-mochila, equipo, mascota y clases completadas. Solo lee: no escribe en la
-cuenta. La contraseña no se guarda; el token de renovación queda cifrado en el
+mochila, equipo, mascota y clases completadas. Lo único que guarda en la web son
+las clases que completas en el juego (ni XP ni monedas): las deja en
+`user_metadata.game_lessons` y la web las suma a tu progreso al entrar o al
+volver a la ventana (`src/services/persistence/gameLessons.js`). No se escriben
+en el progreso directamente porque la web abierta lo pisaría. La contraseña no se guarda; el token de renovación queda cifrado en el
 PC si dejas marcado «Mantener la sesión».
 
 Para que Google funcione hay que añadir una vez, en Supabase → Authentication →
@@ -75,7 +78,7 @@ Se prueba sin red, contra un servidor falso:
 
 El mismo comando de exportación pasa al juego las clases, habilidades, tienda,
 preguntas, cursos y novedades de `src/data/`. Cursos, biblioteca, tareas o
-foro se abren en el navegador. Lo que ganas en el juego se queda en tu PC.
+foro se abren en el navegador. Las monedas y objetos que ganas en el juego se quedan en tu PC.
 
 Pruebas (terminan solas y dicen `TODO OK`):
 

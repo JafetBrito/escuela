@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { hydrateFromLocalStorage, startAutoSave, pushSnapshotToCloud } from './services/persistence/autoSave'
+import { startGameLessons } from './services/persistence/gameLessons'
 import { useAuthStore } from './stores/useAuthStore'
 import { useSyncStatusStore } from './stores/useSyncStatusStore'
 import { useSwUpdateStore } from './stores/useSwUpdateStore'
@@ -10,6 +11,7 @@ import { isSupabaseConfigured } from './services/supabase/client'
 
 hydrateFromLocalStorage()
 startAutoSave()
+startGameLessons()
 useAuthStore.getState().init()
 
 // ponytail: temporary console hook to diagnose the cloud-save issue live in

@@ -8,6 +8,8 @@ const RENEW := "token-de-renovacion-falso"
 var server := TCPServer.new()
 var seen: Array[String] = []
 var snapshot := {}
+var metadata := {}
+var broken := false  # el servidor rechaza guardar
 var failures := 0
 
 
@@ -51,6 +53,13 @@ func _serve() -> void:
 			code = 400
 		elif "grant_type=pkce" in line and (body.auth_code != "codigo" or str(body.code_verifier).length() < 43):
 			code = 400
+		elif "/auth/v1/user" in line:
+			if line.begins_with("PUT "):
+				if broken:
+					code = 500
+				else:
+					metadata.merge(body.data, true)
+			answer = {"id": "usuario-1", "user_metadata": metadata}
 		elif "/rest/v1/profiles" in line:
 			answer = [{"display_name": "Cuenta", "snapshot": snapshot}]
 			if not "Bearer acceso" in request:
@@ -59,6 +68,13 @@ func _serve() -> void:
 		peer.put_data(("HTTP/1.1 %d X\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [code, text.size()]).to_utf8_buffer())
 		peer.put_data(text)
 		peer.disconnect_from_host()
+
+
+func _idle(account: Node) -> void:
+	for i in 10:
+		await process_frame
+	while account.pushing:
+		await process_frame
 
 
 func _run() -> void:
@@ -101,6 +117,20 @@ func _run() -> void:
 	await account.sync()
 	_check("volver a traer no pisa lo ganado en el juego", int(save.coins) == 123456 + 1000 - 23456 and int(save.xp) == 2000)
 
+	var second: String = str(int(lessons[3].id)) if lessons[3].id is float else str(lessons[3].id)
+	game.complete_lesson(course.id, 3, lessons.size())
+	await _idle(account)
+	_check("completar una clase la deja en el buzón de la web", metadata.get("game_lessons", {}).get(course.id) == [second] and game.save.pending.is_empty())
+	broken = true
+	game.complete_lesson(course.id, 4, lessons.size())
+	await _idle(account)
+	_check("si falla, se queda pendiente", game.save.pending.get(course.id, []).size() == 1)
+	broken = false
+	await account.sync()
+	_check("y se guarda al volver a traer el progreso", game.save.pending.is_empty() and metadata.game_lessons[course.id].size() == 2)
+	game.complete_lesson("vr-intro-filosofia", 0, 1)
+	_check("las clases del Salón no van a la web", game.save.pending.is_empty())
+
 	var file := FileAccess.get_file_as_bytes(account.session_path)
 	_check("sesión guardada cifrada y sin contraseña", file.size() > 0
 		and not RENEW in file.get_string_from_ascii() and not PASSWORD in file.get_string_from_ascii())
@@ -126,7 +156,13 @@ func _run() -> void:
 			break
 	_check("entrar con Google (vuelta del navegador)", account.signed_in() and account.server == null)
 	await account.sign_out()
-	_check("nunca escribe en la cuenta", not seen.any(func(l): return "/rest/" in l and not l.begins_with("GET ")))
+	game.complete_lesson(course.id, 0, lessons.size())
+	await _idle(account)
+	_check("sin sesión queda apuntada para luego", game.save.pending.get(course.id, []).size() == 1)
+	await account.sign_in("prueba@example.test", PASSWORD)
+	_check("y sube al entrar", game.save.pending.is_empty() and metadata.game_lessons[course.id].size() == 3)
+	await account.sign_out()
+	_check("nunca escribe tu progreso, monedas ni mochila", not seen.any(func(l): return "/rest/" in l and not l.begins_with("GET ")))
 
 	server.stop()
 	print("Resultado: %s" % ("TODO OK" if failures == 0 else "%d FALLAS" % failures))

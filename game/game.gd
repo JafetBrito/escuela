@@ -45,7 +45,7 @@ var map_id := "campus"
 var save_path := "user://save.json"
 var save := {"xp": 0, "coins": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {},
 	"name": "Jafet", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
-	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}, "mascots": [], "web": {}}
+	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}, "mascots": [], "web": {}, "pending": {}}
 var mods := {}
 var data := {}  # datos de la web (game/assets/web.json)
 var who := "jafet"  # a quién controlas: "jafet" o "oliver"
@@ -352,11 +352,26 @@ func complete_lesson(id: String, index: int, total: int) -> bool:
 	save.coins = int(save.coins) + 50
 	add_xp(20)
 	toast.emit("📘 Clase completada  +20 XP  +50🥉")
+	_queue_for_web(id, index)
 	if done.size() >= total:
 		save.coins = int(save.coins) + 500
 		toast.emit("🎓 ¡Curso completado!  +5🥈")
 	write()
 	return true
+
+
+# Apunta la clase para guardarla en tu cuenta de la web. Las del Salón no son
+# cursos de la web.
+func _queue_for_web(id: String, index: int) -> void:
+	var path := "res://assets/courses/%s.json" % id
+	if not FileAccess.file_exists(path):
+		return
+	var module := _id_text(JSON.parse_string(FileAccess.get_file_as_string(path))[index].id)
+	var list: Array = save.pending.get(id, [])
+	if not module in list:
+		list.append(module)
+	save.pending[id] = list
+	Account.push_lessons.call_deferred()
 
 
 # ── Recompensa diaria (como en la web: 7 días, la racha se rompe si faltas uno) ──
