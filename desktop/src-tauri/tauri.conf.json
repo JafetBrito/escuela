@@ -10,6 +10,7 @@
     "frontendDist": "../../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [{ "title": "Oliver Academy", "width": 1280, "height": 800, "minWidth": 360, "minHeight": 600 }],
     "security": { "csp": null }
   },

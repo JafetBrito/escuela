@@ -40,6 +40,7 @@ import GamePlayerPage from './components/games/GamePlayerPage'
 import ChatsPage from './components/chats/ChatsPage'
 import AchievementsPage from './components/achievements/AchievementsPage'
 import ProtectedRoute from './components/shared/ProtectedRoute'
+import DesktopGame from './components/desktop/DesktopGame'
 import AchievementWatcher from './components/achievements/AchievementWatcher'
 import AchievementToast from './components/achievements/AchievementToast'
 import LevelUpAnnouncer from './components/shared/LevelUpAnnouncer'
@@ -284,6 +285,7 @@ export default function App() {
       )}
 
       {/* 🛣️ SISTEMA DE RUTAS */}
+      <DesktopGame>
       <Routes>
         {/* === RUTAS PÚBLICAS (No requieren sesión) === */}
         <Route path="/" element={<LandingPage />} />
@@ -1462,6 +1464,7 @@ export default function App() {
           }
         />
       </Routes>
+      </DesktopGame>
     </LocalizedRouter>
   )
 }

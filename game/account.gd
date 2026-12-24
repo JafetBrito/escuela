@@ -32,7 +32,30 @@ func _ready() -> void:
 	if Game.testing():
 		session_path = "user://session_test.dat"
 		return
-	restore()
+	var handed := OS.get_environment("OLIVER_TOKEN")
+	OS.unset_environment("OLIVER_TOKEN")  # que no lo hereden navegador ni otros
+	if handed == "":
+		restore()
+	else:
+		adopt(handed)
+
+
+# Abierto desde la app: usas la sesión que ya tienes allí. Llega solo el pase
+# temporal (una hora), no se guarda y no se puede renovar.
+func adopt(token: String) -> void:
+	busy = true
+	var answer := await _request(HTTPClient.METHOD_GET, "/auth/v1/user", null, token)
+	busy = false
+	if answer.code != 200 or not answer.data is Dictionary:
+		await restore()
+		return
+	access = token
+	renew = ""
+	user = answer.data
+	busy = true
+	await sync()
+	busy = false
+	changed.emit()
 
 
 func _notification(what: int) -> void:
@@ -68,6 +91,8 @@ func _request(method: int, path: String, body: Variant = null, token := "") -> D
 func _error(answer: Dictionary) -> String:
 	if answer.code == 0:
 		return "No hay conexión con el servidor."
+	if answer.code in [401, 403] and access != "" and renew == "":
+		return "La sesión que te pasó la app caducó: cierra el juego y vuelve a entrar al campus desde la app."
 	var data = answer.data
 	var detail := ""
 	if data is Dictionary:
@@ -108,6 +133,8 @@ func sign_in(email: String, password: String) -> void:
 
 
 func _renew_with(token: String) -> bool:
+	if token == "":
+		return false
 	var answer := await _request(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=refresh_token", {"refresh_token": token})
 	if answer.code == 200:
 		_start(answer.data)
@@ -194,7 +221,7 @@ func _forget() -> void:
 
 
 func sign_out() -> void:
-	if access != "":
+	if access != "" and renew != "":  # con la sesión de la app, cerrarla te sacaría de la web
 		# scope=local: cierra solo la sesión del juego, no la de tu navegador
 		await _request(HTTPClient.METHOD_POST, "/auth/v1/logout?scope=local", null, access)
 	_forget()

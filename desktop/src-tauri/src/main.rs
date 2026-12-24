@@ -4,7 +4,8 @@
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::{AppHandle, Manager, Url};
 
@@ -29,32 +30,62 @@ fn show_page(app: &AppHandle, line: &str) {
     let _ = window.set_focus();
 }
 
+const MAPS: [&str; 7] = ["campus", "hospital", "santuario", "caverna", "oficinas", "salon", "course"];
+
+// Un solo juego a la vez: dos se pisarían la partida guardada.
+static GAME: Mutex<Option<Child>> = Mutex::new(None);
+
 // ponytail: rutas de desarrollo (tu Godot y el repo). El instalador tendrá que
 // traer el juego ya exportado y lanzar ese .exe.
-fn play(app: AppHandle, map: &str) {
+fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> Result<(), String> {
+    if !MAPS.contains(&map) {
+        return Err("Ese lugar no existe en el juego.".into());
+    }
+    let mut running = GAME.lock().map_err(|e| e.to_string())?;
+    if running.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None))) {
+        return Err("El juego ya está abierto: cambia de lugar con su mapa (M).".into());
+    }
     let godot = std::env::var_os("GODOT_BIN").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
             .join("Tools/Godot/Godot_v4.8-stable_win64.exe")
     });
     let game = concat!(env!("CARGO_MANIFEST_DIR"), "/../../game");
     let mut command = Command::new(&godot);
-    command.args(["--path", game, "--", &format!("--map={map}"), "--app"]).stdout(Stdio::piped());
-    match command.spawn() {
-        Ok(mut child) => {
-            let Some(out) = child.stdout.take() else { return };
-            std::thread::spawn(move || {
-                for line in BufReader::new(out).split(b'\n').map_while(Result::ok) {
-                    show_page(&app, &String::from_utf8_lossy(&line));
-                }
-                let _ = child.wait();
-            });
-        }
-        Err(e) => eprintln!("No se pudo abrir Godot en {}: {e}", godot.display()),
+    command.args(["--path", game, "--", &format!("--map={map}"), "--app"]);
+    if let Some(zone) = zone {
+        command.arg(format!("--zone={zone}"));
     }
+    // El pase de tu sesión va por el entorno: los argumentos los ve cualquier programa.
+    command.env_remove("OLIVER_TOKEN").stdout(Stdio::piped());
+    if let Some(token) = token {
+        command.env("OLIVER_TOKEN", token);
+    }
+    let mut child = command.spawn().map_err(|e| format!("No se pudo abrir Godot en {}: {e}", godot.display()))?;
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in BufReader::new(out).split(b'\n').map_while(Result::ok) {
+                show_page(&app, &String::from_utf8_lossy(&line));
+            }
+        });
+    }
+    *running = Some(child);
+    Ok(())
+}
+
+// Lo llama la web cuando entras al campus desde la app.
+#[tauri::command]
+fn play(app: AppHandle, map: String, zone: Option<String>, token: Option<String>) -> Result<(), String> {
+    start(app, &map, zone.as_deref(), token.as_deref())
+}
+
+// El menú lleva la web al campus, y ella abre el juego con tu sesión.
+fn open_campus(app: &AppHandle) {
+    show_page(app, "OLIVER_OPEN:/vr/campus");
 }
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![play])
         .menu(|app| {
             // Los demás lugares se visitan desde el mapa del propio juego.
             let campus = MenuItem::with_id(app, "campus", "Mundo 3D (alpha)", true, None::<&str>)?;
@@ -66,7 +97,12 @@ fn main() {
             Menu::with_items(app, &[&games, &studio])
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
-            id @ ("campus" | "course") => play(app.clone(), id),
+            "campus" => open_campus(app),
+            "course" => {
+                if let Err(e) = start(app.clone(), "course", None, None) {
+                    eprintln!("{e}");
+                }
+            }
             _ => {}
         })
         .run(tauri::generate_context!())

@@ -53,6 +53,8 @@ func _serve() -> void:
 			code = 400
 		elif "grant_type=pkce" in line and (body.auth_code != "codigo" or str(body.code_verifier).length() < 43):
 			code = 400
+		elif "/auth/v1/user" in line and not "Bearer acceso" in request:
+			code = 403
 		elif "/auth/v1/user" in line:
 			if line.begins_with("PUT "):
 				if broken:
@@ -162,6 +164,14 @@ func _run() -> void:
 	await account.sign_in("prueba@example.test", PASSWORD)
 	_check("y sube al entrar", game.save.pending.is_empty() and metadata.game_lessons[course.id].size() == 3)
 	await account.sign_out()
+	await account.adopt("pase-malo")
+	_check("un pase caducado de la app no entra", not account.signed_in())
+	await account.adopt("acceso")
+	_check("con el pase de la app entra sin pedir nada", account.signed_in() and account.user.id == "usuario-1")
+	_check("y no lo guarda en el PC", not FileAccess.file_exists(account.session_path))
+	var before: int = seen.filter(func(l): return "logout" in l).size()
+	await account.sign_out()
+	_check("cerrar en el juego no te saca de la app", not account.signed_in() and seen.filter(func(l): return "logout" in l).size() == before)
 	_check("nunca escribe tu progreso, monedas ni mochila", not seen.any(func(l): return "/rest/" in l and not l.begins_with("GET ")))
 
 	server.stop()

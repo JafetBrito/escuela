@@ -67,6 +67,7 @@ func _ready() -> void:
 	map_id = arg("map", "campus")
 	if not MAPS.has(map_id):
 		map_id = "campus"
+	pending_zone = {"ia": "Academia de IA", "filosofia": "Academia de Filosofía"}.get(arg("zone", ""), "")
 	if testing():
 		save_path = "user://save_test.json"  # fotos y pruebas no tocan tu partida
 		return

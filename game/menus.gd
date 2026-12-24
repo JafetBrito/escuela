@@ -68,6 +68,8 @@ func _account() -> void:
 		_line(Account.message, 18, ORANGE)
 	if Account.signed_in():
 		_line("Sesión iniciada: %s" % str(Account.user.get("email", "")))
+		if Account.renew == "":
+			_line("Es la sesión de la app de escritorio.", 15, DIM)
 		if Game.save.web.has("at"):
 			_line("Última carga: %s" % Game.save.web.at, 15, DIM)
 		_button("🔄  Traer mi progreso ahora", Account.sync, list).disabled = Account.busy
