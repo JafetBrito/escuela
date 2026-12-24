@@ -46,7 +46,7 @@ const ZONE_CODES := {"ia": "Academia de IA", "filosofia": "Academia de Filosofí
 var map_id := "campus"
 var save_path := "user://save.json"
 var save := {"xp": 0, "coins": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {},
-	"name": "Jafet", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
+	"name": "Alumno", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
 	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}, "mascots": [], "web": {}, "pending": {}}
 var mods := {}
 var data := {}  # datos de la web (game/assets/web.json)
@@ -338,6 +338,12 @@ func skills() -> Array:
 
 func max_hp() -> float:
 	return 100.0 + 5.0 * (level() - 1)
+
+
+# En desarrollo se lee de ../public; el instalador lleva copias en assets/public.
+static func file(path: String) -> String:
+	var packed := path.replace("res://../public/", "res://assets/public/")
+	return packed if FileAccess.file_exists(packed) else path
 
 
 func hero_name() -> String:

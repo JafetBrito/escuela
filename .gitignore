@@ -54,3 +54,6 @@ game/assets/maps/
 game/assets/models/
 game/assets/web.json
 game/assets/courses/
+game/assets/public/
+desktop/installer/
+game/**/*.import

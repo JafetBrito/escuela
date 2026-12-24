@@ -211,7 +211,7 @@ func model(path: String, lit := false) -> Node3D:
 	if not cache.has(path):
 		var doc := GLTFDocument.new()
 		var state := GLTFState.new()
-		if doc.append_from_file(ProjectSettings.globalize_path(path), state) != OK:
+		if doc.append_from_file(Game.file(path), state) != OK:
 			push_error("No se pudo cargar " + path)
 			cache[path] = Node3D.new()
 		else:

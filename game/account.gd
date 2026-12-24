@@ -208,10 +208,12 @@ func sync() -> void:
 		return
 	adult = not answer.data.is_empty() and answer.data[0].get("account_status") != "pending" \
 		and not answer.data[0].get("age_profile") in ["kids", "seniors"]
+	var shown = null if answer.data.is_empty() else answer.data[0].get("display_name")
 	if answer.data.is_empty() or not answer.data[0].get("snapshot") is Dictionary:
+		if shown is String and shown != "":
+			Game.save.name = shown.left(18)
 		_say("Entraste, pero tu cuenta aún no tiene progreso guardado en la web.")
 		return
-	var shown = answer.data[0].get("display_name")
 	_say(Game.import_web(answer.data[0].snapshot, shown if shown is String else "", str(user.id)))
 	Game.toast.emit("☁️ Progreso de la web cargado")
 

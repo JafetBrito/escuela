@@ -391,7 +391,7 @@ func _rich(bbcode: String) -> void:
 
 
 func _picture(path: String) -> void:
-	var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+	var image := Image.load_from_file(Game.file(path))
 	if image == null:
 		return
 	var rect := TextureRect.new()

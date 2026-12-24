@@ -112,3 +112,17 @@ Pruebas (terminan solas y dicen `TODO OK`):
 `npm run build` empaqueta todo `dist/`. Falta excluir `dist/proyecto` (no
 redistribuible) y los videos pesados. Entrar con Google puede no funcionar en
 una ventana embebida.
+
+## Instalador para Windows
+
+La app instalada abre la web publicada (`build.frontendDist` en
+`tauri.conf.json`) y trae el juego exportado; no necesita Godot ni el repo.
+
+    node game/tools/export-web.mjs       # si cambió algo de la web
+    node game/tools/make-installer.mjs   # deja el instalador en src-tauri/target/release/bundle/nsis/
+
+Antes, una sola vez: las plantillas de exportación de Godot 4.8
+(`windows_release_x86_64.exe` en `%APPDATA%\Godot\export_templates\4.8.stable\`).
+La primera vez también se bajan la CLI de Tauri (npm) y NSIS. El instalador no va
+firmado, así que Windows SmartScreen avisará al abrirlo.
+

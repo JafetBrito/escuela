@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../installer/OliverGame.exe": "game/OliverGame.exe",
+      "../../game/assets/CREDITOS.md": "game/CREDITOS.md",
+      "../../LICENSE": "LICENSE.txt"
+    }
+  }
+}

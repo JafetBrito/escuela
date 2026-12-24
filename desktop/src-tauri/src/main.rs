@@ -72,8 +72,27 @@ impl Running {
     }
 }
 
-// ponytail: rutas de desarrollo (tu Godot y el repo). El instalador tendrá que
-// traer el juego ya exportado y lanzar ese .exe.
+// Instalada, la app trae el juego exportado. En desarrollo se lanza con tu Godot
+// y la carpeta game/ del repo (GODOT_BIN fuerza este modo).
+fn game_command(app: &AppHandle) -> Command {
+    let chosen = std::env::var_os("GODOT_BIN").map(PathBuf::from);
+    if chosen.is_none() {
+        let bundled = app.path().resource_dir().ok().map(|dir| dir.join("game").join("OliverGame.exe"));
+        if let Some(exe) = bundled.filter(|exe| exe.is_file()) {
+            let mut command = Command::new(exe);
+            command.arg("--");
+            return command;
+        }
+    }
+    let godot = chosen.unwrap_or_else(|| {
+        PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
+            .join("Tools/Godot/Godot_v4.8-stable_win64.exe")
+    });
+    let mut command = Command::new(godot);
+    command.args(["--path", concat!(env!("CARGO_MANIFEST_DIR"), "/../../game"), "--"]);
+    command
+}
+
 fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> Result<(), String> {
     if !MAPS.contains(&map) {
         return Err("Ese lugar no existe en el juego.".into());
@@ -84,13 +103,8 @@ fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> 
             return game.send(map, zone, token);
         }
     }
-    let godot = std::env::var_os("GODOT_BIN").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
-            .join("Tools/Godot/Godot_v4.8-stable_win64.exe")
-    });
-    let game = concat!(env!("CARGO_MANIFEST_DIR"), "/../../game");
-    let mut command = Command::new(&godot);
-    command.args(["--path", game, "--", &format!("--map={map}"), "--app"]);
+    let mut command = game_command(&app);
+    command.args([&format!("--map={map}"), "--app"]);
     if let Some(zone) = zone {
         command.arg(format!("--zone={zone}"));
     }
@@ -102,7 +116,7 @@ fn start(app: AppHandle, map: &str, zone: Option<&str>, token: Option<&str>) -> 
     if let Some(token) = token {
         command.env("OLIVER_TOKEN", token);
     }
-    let mut child = command.spawn().map_err(|e| format!("No se pudo abrir Godot en {}: {e}", godot.display()))?;
+    let mut child = command.spawn().map_err(|e| format!("No se pudo abrir el juego ({}): {e}", command.get_program().to_string_lossy()))?;
     let port = Arc::new(Mutex::new(None));
     let found = port.clone();
     if let Some(out) = child.stdout.take() {
