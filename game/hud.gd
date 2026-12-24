@@ -26,6 +26,7 @@ var side: VBoxContainer
 var shade: ColorRect
 var title: Label
 var list: VBoxContainer
+var scroll: ScrollContainer
 var current := ""
 var hidden_ui := false
 var bookmark := Vector3.INF
@@ -97,7 +98,7 @@ func _ready() -> void:
 	add_child(side)
 	var buttons := [["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🎁", "daily", "Recompensa diaria (G)"],
 		["🎒", "bags", "Mochila (B)"], ["🛒", "shop", "Tienda (K)"], ["🐾", "mascot", "Tu mascota"], ["🗺️", "map", "Mapa (M)"],
-		["📜", "missions", "Misiones (J)"], ["🎓", "academy", "Academia (L)"], ["⚔️", "arena", "Arena"], ["🔊", "mute", "Silenciar la voz"]]
+		["📜", "missions", "Misiones (J)"], ["🏫", "academy", "Escuelas y cursos (L)"], ["⚔️", "arena", "Arena"], ["🔊", "mute", "Silenciar la voz"]]
 	if dev:
 		buttons.append(["🛠️", "mods", "Mods de desarrollador (F1)"])
 	for d in buttons:
@@ -197,7 +198,7 @@ func _build_panel() -> void:
 	col.add_theme_constant_override("separation", 12)
 	box.add_child(col)
 	title = _text(28, col)
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(620, 440)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
@@ -314,6 +315,9 @@ func open(what: String) -> void:
 		child.queue_free()
 	shade.visible = true
 	hush()
+	# las clases se leen mejor en grande
+	scroll.custom_minimum_size = Vector2(900, 500) if what == "lesson" else Vector2(620, 440)
+	scroll.scroll_vertical = 0
 	call("_" + what)
 
 
@@ -365,7 +369,7 @@ func _menu() -> void:
 	_button("🛒  Tienda", open.bind("shop"), list)
 	_button("🎁  Recompensa diaria", open.bind("daily"), list)
 	_button("🏆  Logros", open.bind("achievements"), list)
-	_button("🎓  Academia: cursos, glosario y novedades", open.bind("academy"), list)
+	_button("🏫  Escuelas y cursos", open.bind("academy"), list)
 	_button("⚙️  Ajustes", open.bind("settings"), list)
 	_button("❔  Controles", open.bind("help"), list)
 	if dev:
@@ -411,7 +415,7 @@ func _settings() -> void:
 
 func _help() -> void:
 	title.text = "❔ Controles"
-	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar o retar a un bug\nTab — cambiar entre tú y Oliver\nQ — que el otro espere o te siga\n1 a 4 — habilidades    F — linterna\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    B — mochila\nP — personaje    K — tienda    G — recompensa diaria\nL — academia    H — ocultar interfaz\nF1 — mods    Esc — menú", 20)
+	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar o retar a un bug\nTab — cambiar entre tú y Oliver\nQ — que el otro espere o te siga\n1 a 4 — habilidades    F — linterna\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    B — mochila\nP — personaje    K — tienda    G — recompensa diaria\nL — escuelas    H — ocultar interfaz\nF1 — mods    Esc — menú", 20)
 
 
 func _mod(key: String, value: Variant) -> void:

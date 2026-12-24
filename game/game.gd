@@ -42,11 +42,12 @@ var map_id := "campus"
 var save_path := "user://save.json"
 var save := {"xp": 0, "coins": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {},
 	"name": "Jafet", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
-	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}}
+	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}, "courses": {}}
 var mods := {}
 var data := {}  # datos de la web (game/assets/web.json)
 var who := "jafet"  # a quién controlas: "jafet" o "oliver"
 var stay := false  # el que no controlas, ¿se queda quieto?
+var pending_zone := ""  # edificio al que ir cuando cargue el campus
 var hp := 100.0
 var energy := 100.0
 
@@ -296,6 +297,28 @@ func hero_name() -> String:
 	return save.name if who == "jafet" else "Oliver"
 
 
+# ── Cursos ──
+func lessons_done(id: String) -> Array:
+	return save.courses.get(id, [])
+
+
+# Devuelve true la primera vez que se completa esa clase.
+func complete_lesson(id: String, index: int, total: int) -> bool:
+	var done := lessons_done(id).duplicate()
+	if done.any(func(n): return int(n) == index):
+		return false
+	done.append(index)
+	save.courses[id] = done
+	save.coins = int(save.coins) + 50
+	add_xp(20)
+	toast.emit("📘 Clase completada  +20 XP  +50 monedas")
+	if done.size() >= total:
+		save.coins = int(save.coins) + 500
+		toast.emit("🎓 ¡Curso completado!  +500 monedas")
+	write()
+	return true
+
+
 # ── Recompensa diaria (como en la web: 7 días, la racha se rompe si faltas uno) ──
 func _day(offset_days := 0) -> String:
 	var local := Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
@@ -325,7 +348,16 @@ func claim_daily() -> Dictionary:
 # ── Logros (se calculan de tu partida) ──
 func achievements() -> Array:
 	var done: int = save.missions.values().filter(func(m): return m.state == "done").size()
+	var lessons := 0
+	var finished := 0
+	for c in data.courses:
+		var n := lessons_done(c.id).size()
+		lessons += n
+		finished += 1 if n >= c.lessons else 0
 	return [
+		["📘", "Primera clase", "Completa una clase.", lessons >= 1],
+		["📚", "Estudioso", "Completa 25 clases.", lessons >= 25],
+		["🎓", "Graduado", "Termina un curso entero.", finished >= 1],
 		["💬", "Primeras palabras", "Completa tu primera misión.", done >= 1],
 		["🧙", "Héroe del campus", "Completa todas las misiones.", done >= MISSIONS.size()],
 		["📍", "Explorador", "Descubre 15 lugares.", save.zones.size() >= 15],

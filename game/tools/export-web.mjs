@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, openSync, readSync, closeSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
+import { exportCourses } from './export-courses.mjs'
 
 const MAPS = ['campus', 'hospital', 'santuario', 'caverna', 'oficinas']
 
@@ -48,6 +49,13 @@ async function exportData() {
   const news = await d('patchNotesRegistry.js')
   const courses = (await d('courses.json')).default
   const site = (await load('config/project.js')).PROJECT.siteUrl
+  const { MAIN_CATEGORIES, SCHOOL_ICONS } = await d('categoryTaxonomy.js')
+  const index = exportCourses(site, courses)
+  // Escuelas como en la web: cada subcategoría junta una o varias categorías.
+  const schools = MAIN_CATEGORIES.flatMap((area) => area.subcategories.map((s) => ({ name: s.name, icon: SCHOOL_ICONS[s.name] ?? area.icon, area: area.title, categories: s.schoolCategories })))
+    .filter((s) => index.some((c) => s.categories.includes(c.category)))
+  const rest = [...new Set(index.map((c) => c.category))].filter((k) => !schools.some((s) => s.categories.includes(k)))
+  if (rest.length) schools.push({ name: 'Más cursos', icon: '🧭', area: 'Otros', categories: rest })
   const pick = (obj, f) => Object.fromEntries(Object.values(obj).map((v) => [v.id, f(v)]))
 
   const items = {}
@@ -79,11 +87,12 @@ async function exportData() {
     questions: (await d('battleQuestions.js')).BATTLE_QUESTIONS,
     mobs: (await d('mobRegistry.js')).MOB_TYPES,
     glossary: (await d('glossaryRegistry.js')).GLOSSARY.map((g) => ({ term: g.term, icon: g.icon, category: g.category, summary: g.summary, text: plain(g.content) })),
-    courses: courses.map((c) => ({ id: c.id, title: c.title, icon: c.icon, category: c.category, difficulty: c.difficulty })),
+    courses: index,
+    schools,
     news: [...news.PATCH_NOTES, ...news.PATCH_NOTES_ARCHIVE].slice(0, 6).map((n) => ({ version: n.version, date: n.date, title: n.title, emoji: n.emoji, changes: n.changes.map((c) => ({ icon: c.icon, text: c.text })) })),
   }
   writeFileSync('game/assets/web.json', JSON.stringify(data))
-  console.log(`datos: ${data.mascots.length} mascotas · ${Object.keys(data.classes).length} clases · ${Object.keys(items).length} objetos · ${data.courses.length} cursos · ${data.questions.length} preguntas · ${data.glossary.length} entradas`)
+  console.log(`datos: ${data.mascots.length} mascotas · ${Object.keys(data.classes).length} clases · ${Object.keys(items).length} objetos · ${data.courses.length} cursos (${index.reduce((a, c) => a + c.lessons, 0)} clases) en ${schools.length} escuelas · ${data.questions.length} preguntas · ${data.glossary.length} entradas`)
 }
 
 // ── Escritor de glTF: una malla por geometría distinta, muchos nodos que la comparten ──

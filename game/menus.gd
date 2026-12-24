@@ -214,9 +214,60 @@ func _web(path: String) -> void:
 	notify("Abierto en tu navegador")
 
 
+# Qué escuela hay en cada edificio del campus ("" = todas).
+const SCHOOL_ZONES := {
+	"Academia de Programación": "Ciencias de la Computación", "Academia de IA": "Inteligencia Artificial",
+	"Academia de Ciberseguridad": "Ciberseguridad", "Academia de Linux": "Linux", "Academia de Filosofía": "Filosofía",
+	"Academia de Idiomas": "Lenguas y Lingüística", "Ingeniería": "Ingeniería", "Centro de Ciencias": "Biología",
+	"Museo de Ciencias": "Matemáticas", "Biblioteca Central": "",
+}
+
+var school := {}
+var course := {}
+var lessons: Array = []
+var lesson := 0
+
+
+# "-" si aquí no hay escuela; si no, su nombre ("" = todas).
+func school_here() -> String:
+	return SCHOOL_ZONES.get(world.here, "-") if Game.map_id == "campus" else "-"
+
+
+func enter_school() -> void:
+	var wanted := school_here()
+	for sc in Game.data.schools:
+		if sc.name == wanted:
+			school = sc
+			open("school")
+			return
+	open("academy")
+
+
+func _courses_of(sc: Dictionary) -> Array:
+	return Game.data.courses.filter(func(c): return c.category in sc.categories)
+
+
+func _progress(courses: Array) -> String:
+	var done := 0
+	var total := 0
+	for c in courses:
+		done += Game.lessons_done(c.id).size()
+		total += int(c.lessons)
+	return "%d/%d clases" % [done, total]
+
+
 func _academy() -> void:
-	title.text = "🎓 Academia"
-	_button("📚  Cursos (%d)" % Game.data.courses.size(), open.bind("courses"), list)
+	title.text = "🏫 Escuelas"
+	var area := ""
+	for sc in Game.data.schools:
+		if sc.area != area:
+			area = sc.area
+			_head(area)
+		var courses := _courses_of(sc)
+		_button("%s  %s  ·  %d curso(s)  ·  %s" % [sc.icon, sc.name, courses.size(), _progress(courses)], func():
+			school = sc
+			open("school"), list, 17)
+	_head("Además")
 	_button("📖  Glosario (%d)" % Game.data.glossary.size(), open.bind("glossary"), list)
 	_button("📰  Novedades", open.bind("news"), list)
 	_head("En la web (con tu cuenta)")
@@ -228,24 +279,140 @@ func _academy() -> void:
 		_button(d[0], _web.bind(d[1]), row, 16)
 
 
-var course_category := ""
+func _school() -> void:
+	title.text = "%s %s" % [school.icon, school.name]
+	_button("← Escuelas", open.bind("academy"), list, 16)
+	for zone in SCHOOL_ZONES:
+		if SCHOOL_ZONES[zone] == school.name and school_here() != school.name:
+			_button("🚶 Ir a su edificio: " + zone, go_to_building.bind(zone), list, 16)
+	for c in _courses_of(school):
+		_row("%s %s\n%s\n%s" % [c.icon, c.title, c.description, _progress([c])], "Entrar", func():
+			course = c
+			lessons = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % c.id))
+			open("course"))
 
 
-func _courses() -> void:
-	title.text = "📚 Cursos"
-	_button("← Academia", open.bind("academy"), list, 16)
-	var categories: Array = []
-	for c in Game.data.courses:
-		if not c.category in categories:
-			categories.append(c.category)
-	if course_category == "":
-		course_category = categories[0]
-	_tabs(categories.map(func(k): return [k, k]), course_category, func(k):
-		course_category = k
-		_redraw())
-	for c in Game.data.courses:
-		if c.category == course_category:
-			_row("%s %s  ·  %s" % [c.icon, c.title, c.get("difficulty", "") if c.get("difficulty") != null else ""], "Abrir", _web.bind("/learn/" + c.id))
+func _course() -> void:
+	title.text = "%s %s" % [course.icon, course.title]
+	_button("← %s" % school.name, open.bind("school"), list, 16)
+	var done: Array = Game.lessons_done(course.id).map(func(n): return int(n))
+	var next := range(lessons.size()).filter(func(i): return not i in done)
+	if not next.is_empty():
+		_button("▶  Continuar en la clase %d" % (next[0] + 1), _read.bind(next[0]), list, 19)
+	for i in lessons.size():
+		_row("%s  %d. %s" % ["✓" if i in done else "○", i + 1, lessons[i].title], "Leer", _read.bind(i), true, Color("#86efac") if i in done else Color.WHITE)
+
+
+func _read(index: int) -> void:
+	lesson = index
+	open("lesson")
+
+
+func _rich(bbcode: String) -> void:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.selection_enabled = true
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for font in ["normal", "bold", "italics", "mono"]:
+		r.add_theme_font_size_override(font + "_font_size", 17)
+	r.meta_clicked.connect(func(url): OS.shell_open(str(url)))
+	r.text = bbcode
+	list.add_child(r)
+
+
+func _picture(path: String) -> void:
+	var image := Image.load_from_file(ProjectSettings.globalize_path(path))
+	if image == null:
+		return
+	var rect := TextureRect.new()
+	rect.texture = ImageTexture.create_from_image(image)
+	var width := minf(560.0, image.get_width())
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	rect.custom_minimum_size = Vector2(width, width * image.get_height() / image.get_width())
+	rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	list.add_child(rect)
+
+
+func _lesson() -> void:
+	var l: Dictionary = lessons[lesson]
+	title.text = "Clase %d de %d" % [lesson + 1, lessons.size()]
+	_button("← %s" % course.title, open.bind("course"), list, 16)
+	_line(l.title, 26, ORANGE)
+	if l.description != "":
+		_rich(l.description)
+	if l.video != null:
+		_button("▶  Ver el video", func(): OS.shell_open(l.video), list)
+	for block in l.blocks:
+		if block.t == "img":
+			_picture(block.v)
+		else:
+			_rich(block.v)
+	if l.web != null:
+		_button("🌐  Esta clase tiene %s: abrirla en la web" % l.web, func(): OS.shell_open(l.url), list)
+	if not l.exercises.is_empty():
+		_head("Ejercicios")
+		for text in l.exercises:
+			_line("• " + text, 16)
+	if not l.links.is_empty():
+		_head("Recursos")
+		for link in l.links:
+			_button("🔗  " + link.label, func(): OS.shell_open(link.url), list, 15)
+	if l.quiz != null:
+		_quiz(l.quiz)
+	else:
+		_button("✓  Marcar como vista", func(): Game.complete_lesson(course.id, lesson, lessons.size()), list)
+	var nav := HBoxContainer.new()
+	list.add_child(nav)
+	if lesson > 0:
+		_button("◀  Anterior", _read.bind(lesson - 1), nav)
+	if lesson < lessons.size() - 1:
+		_button("Siguiente  ▶", _read.bind(lesson + 1), nav)
+
+
+func _quiz(quiz: Dictionary) -> void:
+	_head("Pregunta de la clase")
+	_line(quiz.question, 18)
+	var buttons: Array[Button] = []
+	var result: Label
+	for i in quiz.options.size():
+		var b := Button.new()
+		b.text = quiz.options[i]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.focus_mode = Control.FOCUS_NONE
+		list.add_child(b)
+		buttons.append(b)
+	result = _line("", 17)
+	for i in buttons.size():
+		buttons[i].pressed.connect(func():
+			if i == int(quiz.correctIndex):
+				for other in buttons:
+					other.disabled = true
+				result.text = "✅ ¡Correcto!"
+				Game.complete_lesson(course.id, lesson, lessons.size())
+			else:
+				buttons[i].disabled = true
+				result.text = "❌ Casi. Vuelve a intentarlo.")
+
+
+func go_to_building(zone: String) -> void:
+	close()
+	if Game.map_id == "campus":
+		world.go_to_zone(zone)
+	else:
+		Game.pending_zone = zone
+		Game.goto("campus")
+
+
+# El mapa del juego, más la puerta de cada escuela.
+func _map() -> void:
+	super()
+	_head("Ir a una escuela del campus")
+	for zone in SCHOOL_ZONES:
+		_button("🏫  " + zone, go_to_building.bind(zone), list, 17)
 
 
 var entry := {}
@@ -253,7 +420,7 @@ var entry := {}
 
 func _glossary() -> void:
 	title.text = "📖 Glosario"
-	_button("← Academia", open.bind("academy"), list, 16)
+	_button("← Escuelas", open.bind("academy"), list, 16)
 	for g in Game.data.glossary:
 		_row("%s %s — %s" % [g.icon, g.term, g.summary], "Leer", func():
 			entry = g
@@ -268,7 +435,7 @@ func _entry() -> void:
 
 func _news() -> void:
 	title.text = "📰 Novedades"
-	_button("← Academia", open.bind("academy"), list, 16)
+	_button("← Escuelas", open.bind("academy"), list, 16)
 	for n in Game.data.news:
 		_head("%s v%s — %s  (%s)" % [n.emoji, n.version, n.title, n.date])
 		for c in n.changes:
@@ -340,6 +507,8 @@ func _process(delta: float) -> void:
 		if clock <= 0.0:
 			duel.answer(-1)
 			_redraw()
+	if school_here() != "-" and world.near < 0 and world.near_mob < 0 and not shade.visible and not dialog.visible:
+		prompt.text = "E · entrar a la escuela"
 	_sky(delta)
 
 

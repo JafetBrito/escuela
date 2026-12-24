@@ -33,6 +33,11 @@ siga), 1-4 (habilidades), F (linterna), M (mapa), J (misiones), B (mochila),
 P (personaje), K (tienda), G (recompensa diaria), L (academia), H (ocultar
 interfaz), Esc (menú) y F1 (mods de desarrollador, solo en depuración).
 
+**Escuelas** (L): las mismas que la web, con sus cursos, clases, preguntas y
+progreso. En el campus, a la puerta de cada academia, **E** entra a su escuela.
+El contenido sale de las migraciones de `supabase/`, así que no hace falta
+iniciar sesión; lo que solo exista en tu base de datos no aparece.
+
 El mismo comando de exportación pasa al juego las clases, habilidades, tienda,
 preguntas, cursos y novedades de `src/data/`. Cursos, biblioteca, tareas o
 foro se abren en el navegador. La partida del juego es local: todavía no se

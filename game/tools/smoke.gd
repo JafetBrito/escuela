@@ -29,6 +29,37 @@ func _wait(frames: int) -> void:
 		await physics_frame
 
 
+func _schools(world: Node, game: Node) -> void:
+	var hud: Node = world.hud
+	var opened := 0
+	for sc: Dictionary in game.data.schools:
+		hud.school = sc
+		hud.open("school")
+		for c: Dictionary in hud._courses_of(sc):
+			hud.course = c
+			hud.lessons = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % c.id))
+			hud.open("course")
+			for i in hud.lessons.size():
+				hud._read(i)
+				opened += 1
+				await process_frame
+	_check("se abren las %d clases de las %d escuelas" % [opened, game.data.schools.size()], opened > 500)
+	var first: Dictionary = game.data.courses[0]
+	game.save.courses = {}
+	_check("completar una clase la guarda", game.complete_lesson(first.id, 0, first.lessons) and game.lessons_done(first.id).size() == 1)
+	_check("no se cobra dos veces", not game.complete_lesson(first.id, 0, first.lessons))
+	hud.go_to_building("Academia de Linux")
+	await _wait(60)
+	_check("llegas a la puerta de Linux (%s)" % world.here, world.here == "Academia de Linux")
+	var buddy: Node3D = world.rigs[world.buddy()]
+	_check("el acompañante pisa el suelo contigo", absf(buddy.position.y - world.player.position.y) < 0.2)
+	var apart := Vector2(buddy.position.x - world.player.position.x, buddy.position.z - world.player.position.z).length()
+	_check("y no encima de ti (a %.1f m)" % apart, apart > 0.7)
+	await _press(KEY_E)
+	_check("E entra a su escuela", hud.current == "school" and hud.school.name == "Linux")
+	hud.close()
+
+
 func _run() -> void:
 	await process_frame
 	var game := root.get_node("Game")
@@ -46,11 +77,13 @@ func _run() -> void:
 			if world.hud.current != pair[1]:
 				_check("tecla %s en %s" % [OS.get_keycode_string(pair[0]), id], false)
 		for panel in ["settings", "help", "character", "bags", "shop", "daily", "mascot", "achievements",
-				"academy", "courses", "glossary", "news", "arena"]:
+				"academy", "glossary", "news", "arena"]:
 			world.hud.open(panel)
 			await process_frame
 			if world.hud.list.get_child_count() == 0:
 				_check("panel %s vacío en %s" % [panel, id], false)
+		if id == "campus":
+			await _schools(world, game)
 		world.hud.start_duel({"name": "Rival", "icon": "⚔️", "hp": 50.0, "level": 1})
 		await process_frame
 		world.hud.duel.use(game.skills()[0])

@@ -75,6 +75,9 @@ func _ready() -> void:
 	_follow()
 	Game.changed.connect(_on_changed)
 	_looks = _look_key()
+	if Game.pending_zone != "":
+		go_to_zone(Game.pending_zone)
+		Game.pending_zone = ""
 
 
 var _looks := ""
@@ -283,6 +286,19 @@ func interact() -> void:
 		talk()
 	elif near_mob >= 0:
 		hud.start_duel(mobs[near_mob])
+	elif hud.school_here() != "-":
+		hud.enter_school()
+
+
+# Te deja a la puerta de un edificio, mirando hacia él.
+func go_to_zone(zone_name: String) -> void:
+	for z in zones:
+		if z.name == zone_name:
+			var center := Vector3(z.x, z.y, z.z)
+			var out := (Vector3(0, z.y, 30) - center).normalized()  # hacia el centro del campus
+			yaw = atan2(out.x, out.z)
+			teleport(center + out * z.r * 0.8 + Vector3(0, 1.5, 0))
+			return
 
 
 func talk() -> void:
@@ -546,6 +562,8 @@ func take_photo() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.blocking():
+		return
 	if event is InputEventMouseMotion and event.button_mask != 0:
 		var s: float = Game.setting("sensitivity", 1.0)
 		yaw -= event.relative.x * 0.005 * s
@@ -686,24 +704,31 @@ func _animate(rig: Node3D, moving: bool, delta: float) -> void:
 		body.rotation.z = move_toward(body.rotation.z, 0.0, delta)
 
 
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
 # El acompañante pisa por donde pisaste: así no atraviesa paredes.
 func _move_buddy(delta: float) -> void:
 	var rig: Node3D = rigs[buddy()]
 	if Game.stay:
 		_animate(rig, false, delta)
 		return
-	if trail.is_empty() or trail[-1].distance_to(player.position) > 0.1:
+	if trail.is_empty() or _flat(trail[-1], player.position) > 0.1:
 		trail.append(player.position)
 	# tira del rastro lo que ya quede a más de 1,3 m por detrás de ti
 	var behind := 0.0
 	var target := rig.position
 	for i in range(trail.size() - 1, 0, -1):
-		behind += trail[i].distance_to(trail[i - 1])
+		behind += _flat(trail[i], trail[i - 1])
 		if behind >= 1.3:
 			target = trail[i - 1]
 			for j in i - 1:
 				trail.pop_front()
 			break
+	if walk_dir == Vector3.ZERO and player.is_on_floor() and Vector2(target.x - player.position.x, target.z - player.position.z).length() < 2.0:
+		# parado: que no se quede flotando donde lo dejó un salto o un viaje
+		target.y = player.position.y
 	var step := target - rig.position
 	rig.position = rig.position.lerp(target, minf(1.0, 10.0 * delta))
 	var moving := Vector2(step.x, step.z).length() > 0.05
