@@ -38,10 +38,21 @@ progreso. En el campus, a la puerta de cada academia, **E** entra a su escuela.
 El contenido sale de las migraciones de `supabase/`, así que no hace falta
 iniciar sesión; lo que solo exista en tu base de datos no aparece.
 
+### Juego y web en la misma app
+
+Los cursos completos (video, comentarios y todo lo demás) son los de la web, en
+la ventana de la app. Si el juego se abre desde **Jugar**, «🌐 Abrir curso»
+muestra ahí la página y minimiza el juego; suelto, se abre en el navegador. Al
+volver al juego, si iniciaste sesión, trae tu avance. Hay que iniciar sesión una
+vez en cada lado (app y juego).
+
+    cargo test   # en desktop/src-tauri: el puente solo cambia la ruta
+
 ### Cursos y salón
 
 El botón **📚 Ver cursos** (tecla L) lista todos los cursos por escuela, con tu
-avance. Al entrar a un edificio del campus se abren los de esa escuela (Esc para
+avance. «Leer aquí» muestra el texto y la pregunta de cada clase sin salir del
+juego. Al entrar a un edificio del campus se abren los de esa escuela (Esc para
 quedarte a mirarlo). El **Salón de Clases** es el de la web (`/vr/salon`): habla
 con el profesor (E) para tomar sus clases paso a paso. Usa el modelo directamente
 de `public/`.

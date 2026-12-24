@@ -21,6 +21,7 @@ var message := ""
 var server: TCPServer
 var verifier := ""
 var waiting := 0.0
+var studied := false  # abriste la web: al volver al juego, se trae lo nuevo
 
 
 func _ready() -> void:
@@ -31,6 +32,12 @@ func _ready() -> void:
 		session_path = "user://session_test.dat"
 		return
 	restore()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and studied and signed_in() and not busy:
+		studied = false
+		sync()
 
 
 func signed_in() -> bool:

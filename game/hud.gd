@@ -320,7 +320,7 @@ func open(what: String) -> void:
 	shade.visible = true
 	hush()
 	# las clases se leen mejor en grande
-	scroll.custom_minimum_size = Vector2(900, 500) if what == "lesson" else Vector2(620, 440)
+	scroll.custom_minimum_size = Vector2(900, 500) if what in ["lesson", "academy", "school", "course"] else Vector2(620, 440)
 	scroll.scroll_vertical = 0
 	call("_" + what)
 

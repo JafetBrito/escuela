@@ -111,8 +111,11 @@ func _run() -> void:
 			world.hud.close()
 			world.hud.courses_button.pressed.emit()
 			await process_frame
-			var rows: Array = world.hud.list.find_children("*", "Button", true, false).filter(func(b): return b.text == "Ver clases")
+			var rows: Array = world.hud.list.find_children("*", "Button", true, false).filter(func(b): return b.text == "Leer aquí")
 			_check("el botón Cursos lista los %d cursos" % rows.size(), rows.size() == game.data.courses.size())
+			var web: Array = world.hud.list.find_children("*", "Button", true, false).filter(func(b): return b.text == "🌐 Abrir curso")
+			web[0].pressed.emit()
+			_check("«Abrir curso» pide %s" % game.last_web, web.size() == game.data.courses.size() and game.last_web.begins_with("/learn/"))
 		if id == "salon":
 			await _classroom(world, game)
 		world.hud.start_duel({"name": "Rival", "icon": "⚔️", "hp": 50.0, "level": 1})

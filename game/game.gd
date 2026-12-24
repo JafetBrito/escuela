@@ -81,6 +81,27 @@ func testing() -> bool:
 	return arg("selftest", "") != "" or arg("shot", "") != "" or arg("smoke", "") != ""
 
 
+var last_web := ""
+
+
+# Abre una página de la web: en la ventana de la app de escritorio si el juego
+# salió de ahí; si se abrió suelto, en el navegador.
+func open_web(path: String) -> void:
+	last_web = path
+	if testing():
+		return
+	Account.studied = true
+	if arg("app", "") != "":
+		print("OLIVER_OPEN:" + path)
+		get_window().mode = Window.MODE_MINIMIZED
+	else:
+		OS.shell_open(str(data.site) + path)
+
+
+func lesson_path(course_id: String, module_id: Variant) -> String:
+	return "/learn/%s/clase/%s" % [course_id, _id_text(module_id)]
+
+
 # Argumentos tras "--": --clave=valor (para pruebas y para el programa de escritorio).
 func arg(key: String, fallback: String) -> String:
 	for a in OS.get_cmdline_user_args():

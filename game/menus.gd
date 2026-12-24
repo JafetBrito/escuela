@@ -251,8 +251,7 @@ func _achievements() -> void:
 
 # ── Academia: lo que vive en la web se abre en el navegador ──
 func _web(path: String) -> void:
-	OS.shell_open(Game.data.site + path)
-	notify("Abierto en tu navegador")
+	Game.open_web(path)
 
 
 # Qué escuela hay en cada edificio del campus ("" = todas).
@@ -336,11 +335,14 @@ func _school() -> void:
 
 
 func _course_row(c: Dictionary, sc: Dictionary) -> void:
-	_row("%s %s\n%s\n%s" % [c.icon, c.title, c.description, _progress([c])], "Ver clases", func():
+	_row("%s %s\n%s\n%s" % [c.icon, c.title, c.description, _progress([c])], "🌐 Abrir curso", Game.open_web.bind("/learn/" + c.id))
+	var row := list.get_child(list.get_child_count() - 1)
+	var quick := _button("Leer aquí", func():
 		school = sc
 		course = c
 		lessons = JSON.parse_string(FileAccess.get_file_as_string("res://assets/courses/%s.json" % c.id))
-		open("course"))
+		open("course"), row, 15)
+	quick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 # Al entrar a un edificio: sus cursos (Esc para quedarte a mirarlo).
@@ -358,6 +360,7 @@ func show_school(zone: String) -> void:
 func _course() -> void:
 	title.text = "%s %s" % [course.icon, course.title]
 	_button("← %s" % school.name, open.bind("school"), list, 16)
+	_button("🌐  Abrir como en la web (video, comentarios y todo)", Game.open_web.bind("/learn/" + course.id), list, 19)
 	var done: Array = Game.lessons_done(course.id).map(func(n): return int(n))
 	var next := range(lessons.size()).filter(func(i): return not i in done)
 	if not next.is_empty():
@@ -404,6 +407,7 @@ func _lesson() -> void:
 	title.text = "Clase %d de %d" % [lesson + 1, lessons.size()]
 	_button("← %s" % course.title, open.bind("course"), list, 16)
 	_line(l.title, 26, ORANGE)
+	_button("🌐  Ver esta clase como en la web", Game.open_web.bind(Game.lesson_path(course.id, l.id)), list, 19)
 	if l.description != "":
 		_rich(l.description)
 	if l.video != null:
@@ -414,7 +418,7 @@ func _lesson() -> void:
 		else:
 			_rich(block.v)
 	if l.web != null:
-		_button("🌐  Esta clase tiene %s: abrirla en la web" % l.web, func(): OS.shell_open(l.url), list)
+		_line("Esta clase tiene %s: míralo con el botón de arriba." % l.web, 16, DIM)
 	if not l.exercises.is_empty():
 		_head("Ejercicios")
 		for text in l.exercises:
