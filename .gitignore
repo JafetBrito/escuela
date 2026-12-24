@@ -47,3 +47,6 @@ public/proyecto/
 # App de escritorio (Tauri)
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+
+# Godot (caché del editor)
+game/.godot/
