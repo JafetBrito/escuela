@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -56,7 +57,18 @@ function campusEditorPlugin() {
   }
 }
 
+// Google prohíbe AdSense dentro de programas de escritorio: se quita cuando
+// compila Tauri (que define TAURI_ENV_PLATFORM).
+const noAdsOnDesktop = () => ({
+  name: 'no-ads-on-desktop',
+  transformIndexHtml: (html) => process.env.TAURI_ENV_PLATFORM
+    ? html.replace(/<script[^>]*adsbygoogle[^>]*>\s*<\/script>/, '')
+    : html,
+})
+
 export default defineConfig({
+  // El compilado de Rust bloquea archivos en Windows: Vite no debe vigilarlo.
+  server: { watch: { ignored: ['**/desktop/**'] } },
   define: {
     __BUILD_NUMBER__: JSON.stringify(git('git rev-list --count HEAD', '0')),
     __COMMIT_MESSAGE__: JSON.stringify(git('git log -1 --pretty=%s', '')),
@@ -65,6 +77,7 @@ export default defineConfig({
     __RECENT_COMMITS__: JSON.stringify(recentCommits(8)),
   },
   plugins: [
+    noAdsOnDesktop(),
     i18nDataPlugin(), // traducciones del contenido (ver scripts/translate-data.mjs)
     campusEditorPlugin(),
     react(),

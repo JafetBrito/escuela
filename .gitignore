@@ -43,3 +43,7 @@ videos-output/
 # CraftPix de pago que no se pueden redistribuir). No se versiona ni se publica.
 public/proyecto/
 .i18n-work/
+
+# App de escritorio (Tauri)
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

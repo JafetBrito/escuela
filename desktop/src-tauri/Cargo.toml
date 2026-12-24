@@ -1,0 +1,15 @@
+[package]
+name = "oliver-academy"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+# Sin símbolos de depuración: ahorra varios GB en disco al compilar.
+[profile.dev]
+debug = 0
