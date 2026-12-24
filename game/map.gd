@@ -1,5 +1,5 @@
 # Mapas de la web (campus, hospital, santuario, caverna, oficinas), generados con
-#   node game/tools/export-maps.mjs
+#   node game/tools/export-web.mjs
 extends "res://world.gd"
 
 var data: Dictionary = {}
@@ -16,7 +16,7 @@ func build() -> void:
 	var base := "res://assets/maps/" + Game.map_id
 	var file := FileAccess.get_file_as_string(base + ".json")
 	if file == "":
-		OS.alert("Falta este mapa. Genéralo desde la raíz del proyecto con:\nnode game/tools/export-maps.mjs", "Oliver Academy")
+		OS.alert("Falta este mapa. Genéralo desde la raíz del proyecto con:\nnode game/tools/export-web.mjs", "Oliver Academy")
 		return
 	data = JSON.parse_string(file)
 	spawn = Vector3(data.spawn[0], data.spawnY + 0.5, data.spawn[1])
@@ -30,6 +30,9 @@ func build() -> void:
 	_lamps()
 	for info in data.npcs:
 		add_npc(info)
+	if Game.map_id == "campus":
+		for at in [Vector3(-12, 0, 20), Vector3(12, 0, 22), Vector3(-25, 0, 70), Vector3(26, 0, 66), Vector3(0, 0, 100), Vector3(-30, 0, 125)]:
+			add_mob(at)
 	for p in portals:
 		label("🌀 Portal", Vector3(p.x, p.y + 6.5, p.z), 72, Color("#ffb347"))
 

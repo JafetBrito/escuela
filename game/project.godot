@@ -10,6 +10,10 @@ config/features=PackedStringArray("4.8")
 
 Game="*res://game.gd"
 
+[audio]
+
+general/text_to_speech=true
+
 [display]
 
 window/size/viewport_width=1280

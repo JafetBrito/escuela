@@ -12,5 +12,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var script: String = {"plaza": "res://plaza.gd", "course": "res://course.gd"}.get(Game.map_id, "res://map.gd")
+	# cada lugar empieza contigo y Oliver siguiéndote
+	Game.who = Game.arg("who", "jafet")
+	Game.stay = false
 	add_child(load(script).new())
 	loading.queue_free()

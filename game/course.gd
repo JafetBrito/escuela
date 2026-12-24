@@ -17,6 +17,8 @@ var checkpoints := [Vector3(0, 0.1, 0), Vector3(0, 0.1, -38.5), Vector3(0, 1.7, 
 
 
 func build() -> void:
+	Game.who = "oliver"
+	Game.stay = true
 	spawn = checkpoints[0]
 	kill_y = -3.0
 	radius = 2000.0
@@ -236,6 +238,51 @@ func _selftest() -> void:
 	var xp: int = Game.save.xp
 	Game.talk("Jafet")
 	_check("al volver da la recompensa", Game.state("bienvenida") == "done" and Game.save.xp == xp + 50)
+
+	print("Prueba de Jafet y Oliver")
+	await _put(Vector3(0, 0.2, 2))
+	Game.stay = false
+	reset_buddy()
+	var before: Vector3 = rigs["jafet"].position
+	await _run(1.5, {"move": forward})
+	await _run(0.5, {"move": Vector2.ZERO})
+	var gap: float = rigs["jafet"].position.distance_to(player.position)
+	_check("Jafet sigue a Oliver (a %.1f m)" % gap, gap < 2.5 and rigs["jafet"].position.distance_to(before) > 2.0)
+	switch_character()
+	_check("cambiar a Jafet", Game.who == "jafet" and shape.height > 1.5)
+	switch_character()
+	await _put(Vector3(0, 0.2, -47))
+	await _run(0.3, {"crouch": true})
+	switch_character()
+	_check("en el túnel no cabe Jafet", Game.who == "oliver")
+
+	print("Prueba de tienda, equipo y recompensa")
+	Game.save.coins = 5000
+	_check("comprar la linterna", Game.buy("linterna") and int(Game.save.coins) == 2000)
+	_check("no se compra dos veces", not Game.buy("linterna"))
+	Game.equip("gorra_estudiante")
+	_check("equipar la gorra", "gorra_estudiante" in Game.save.equipped)
+	_check("el teléfono pide clase Hacker", Game.why_not("telefono_viejo") != "")
+	Game.save.daily = {"last": "", "streak": 0}
+	_check("recompensa del día 1", Game.claim_daily().get("coins") == 500.0 and int(Game.save.coins) == 2500)
+	_check("solo una vez al día", Game.claim_daily().is_empty())
+
+	print("Prueba del duelo")
+	Game.who = "jafet"
+	Game.energy = 100.0
+	Game.hp = 100.0
+	var duel = load("res://duel.gd").new({"name": "Bug", "icon": "🐛", "hp": 10.0, "level": 1, "mob": true})
+	_check("usar habilidad saca una pregunta", duel.use(Game.skills()[0]) and duel.question.has("text"))
+	duel.answer(int(duel.question.correct))
+	_check("acertar gana y da monedas", duel.phase == "won" and int(Game.save.coins) > 2500)
+	duel = load("res://duel.gd").new({"name": "Jefe", "icon": "🐉", "hp": 999.0, "level": 9})
+	Game.hp = 1.0
+	duel.rest()
+	_check("sin vida se pierde y se recupera la mitad", duel.phase == "lost" and Game.hp >= 50.0)
+	var missing: Array = []
+	for c in Game.data.classes.values() + Game.data.oliverClasses.values():
+		missing.append_array(c.skills.filter(func(id): return not Game.data.skills.has(id)))
+	_check("todas las habilidades de clase existen %s" % str(missing), missing.is_empty())
 
 	print("Resultado: %s" % ("TODO OK" if failures == 0 else "%d FALLAS" % failures))
 	get_tree().quit(1 if failures else 0)

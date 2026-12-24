@@ -51,3 +51,5 @@ desktop/src-tauri/gen/
 # Godot (caché del editor)
 game/.godot/
 game/assets/maps/
+game/assets/models/
+game/assets/web.json

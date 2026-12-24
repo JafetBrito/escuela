@@ -1,10 +1,18 @@
-# Interfaz: marco de personaje, botones como en la web, diálogo, avisos y los
-# paneles (menú, mapa, misiones, ajustes, controles y mods de desarrollador).
+# Interfaz: tarjeta de personaje, botones como en la web, habilidades, diálogo,
+# avisos y los paneles básicos. Los demás paneles están en menus.gd.
 extends CanvasLayer
 
 var world: Node3D
+var card: PanelContainer
 var profile: Label
+var hp_bar: ProgressBar
+var energy_bar: ProgressBar
 var xp_bar: ProgressBar
+var hotbar: HBoxContainer
+var slots: Array[Button] = []
+var pair_button: Button
+var stay_button: Button
+var mute_button: Button
 var tracker: Label
 var zone_label: Label
 var prompt: Label
@@ -60,40 +68,62 @@ func _button(text: String, action: Callable, parent: Node, size := 18) -> Button
 
 
 func _ready() -> void:
-	# marco de personaje
-	var frame_box := PanelContainer.new()
-	frame_box.position = Vector2(14, 14)
-	frame_box.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.6)))
-	add_child(frame_box)
+	# tarjeta del personaje (se pulsa para abrir la ficha, como en la web)
+	card = PanelContainer.new()
+	card.position = Vector2(14, 14)
+	card.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.62)))
+	card.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			open("character"))
+	add_child(card)
 	var col := VBoxContainer.new()
-	frame_box.add_child(col)
-	profile = _text(18, col)
-	xp_bar = ProgressBar.new()
-	xp_bar.custom_minimum_size = Vector2(230, 10)
-	xp_bar.show_percentage = false
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(col)
+	profile = _text(17, col)
+	hp_bar = _bar(Color("#22c55e"), col)
+	energy_bar = _bar(Color("#3b82f6"), col)
+	xp_bar = _bar(Color("#f97316"), col)
 	xp_bar.max_value = 200
-	xp_bar.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.12), Color.TRANSPARENT, 0, 5))
-	xp_bar.add_theme_stylebox_override("fill", _style(Color("#f97316"), Color.TRANSPARENT, 0, 5))
-	col.add_child(xp_bar)
 	tracker = _text(16)
-	tracker.position = Vector2(18, 98)
+	tracker.position = Vector2(18, 150)
 
-	# columna de botones redondos, a la derecha (como en la web)
+	# columna de botones, a la derecha (como en la web)
 	side = VBoxContainer.new()
 	side.anchor_left = 1.0
 	side.anchor_right = 1.0
-	side.offset_left = -74
-	side.offset_top = 14
-	side.add_theme_constant_override("separation", 8)
+	side.offset_left = -62
+	side.offset_top = 10
+	side.add_theme_constant_override("separation", 5)
 	add_child(side)
-	var buttons := [["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🗺️", "map", "Mapa (M)"],
-		["📜", "missions", "Misiones (J)"], ["❔", "help", "Controles"]]
+	var buttons := [["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🎁", "daily", "Recompensa diaria (G)"],
+		["🎒", "bags", "Mochila (B)"], ["🛒", "shop", "Tienda (K)"], ["🐾", "mascot", "Tu mascota"], ["🗺️", "map", "Mapa (M)"],
+		["📜", "missions", "Misiones (J)"], ["🎓", "academy", "Academia (L)"], ["⚔️", "arena", "Arena"], ["🔊", "mute", "Silenciar la voz"]]
 	if dev:
 		buttons.append(["🛠️", "mods", "Mods de desarrollador (F1)"])
 	for d in buttons:
-		var b := _button(d[0], _side_pressed.bind(d[1]), side, 22)
+		var b := _button(d[0], _side_pressed.bind(d[1]), side, 19)
 		b.tooltip_text = d[2]
-		b.custom_minimum_size = Vector2(52, 52)
+		b.custom_minimum_size = Vector2(48, 48)
+		if d[1] == "mute":
+			mute_button = b
+
+	# habilidades, cambio de personaje y "quédate / sígueme"
+	hotbar = HBoxContainer.new()
+	hotbar.add_theme_constant_override("separation", 8)
+	hotbar.anchor_left = 0.5
+	hotbar.anchor_right = 0.5
+	hotbar.anchor_top = 1.0
+	hotbar.anchor_bottom = 1.0
+	hotbar.offset_bottom = -14
+	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(hotbar)
+	for i in 4:
+		var b := _button("", func(): world.cast(i), hotbar, 20)
+		b.custom_minimum_size = Vector2(64, 60)
+		slots.append(b)
+	pair_button = _button("", func(): world.switch_character(), hotbar, 17)
+	stay_button = _button("", func(): world.toggle_stay(), hotbar, 17)
 
 	zone_label = _text(30)
 	zone_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70)
@@ -108,7 +138,7 @@ func _ready() -> void:
 	toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(toasts)
 	prompt = _text(24)
-	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 80)
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 92)
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	info = _text(15)
@@ -119,6 +149,17 @@ func _ready() -> void:
 	Game.changed.connect(_refresh)
 	Game.toast.connect(notify)
 	_refresh()
+
+
+func _bar(color: Color, parent: Node) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(250, 9)
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.12), Color.TRANSPARENT, 0, 5))
+	bar.add_theme_stylebox_override("fill", _style(color, Color.TRANSPARENT, 0, 5))
+	parent.add_child(bar)
+	return bar
 
 
 func _build_dialog() -> void:
@@ -168,7 +209,8 @@ func _build_panel() -> void:
 
 
 func _refresh() -> void:
-	profile.text = "🐱 Oliver  ·  Nivel %d  ·  %d XP" % [Game.level(), Game.save.xp]
+	var cls: Dictionary = Game.data.classes[Game.save["class"]] if Game.who == "jafet" else Game.oliver_class()
+	profile.text = "%s %s  ·  Nivel %d\n%s  ·  🪙 %d" % [cls.icon, Game.hero_name(), Game.level(), cls.name, Game.save.coins]
 	xp_bar.value = int(Game.save.xp) % 200
 	var lines: Array[String] = []
 	for m in Game.MISSIONS:
@@ -178,6 +220,14 @@ func _refresh() -> void:
 			"ready":
 				lines.append("✅ %s → %s" % [m.title, m.giver])
 	tracker.text = "\n".join(lines.slice(0, 4))
+	var list_of := Game.skills()
+	for i in 4:
+		slots[i].visible = i < list_of.size()
+		if slots[i].visible:
+			var skill: Dictionary = Game.data.skills[list_of[i]]
+			slots[i].tooltip_text = "%s (%d) — %d de energía" % [skill.name, i + 1, skill.cost]
+	pair_button.text = ("🐱 Ser Oliver" if Game.who == "jafet" else "🧑 Ser " + Game.save.name) + "  [Tab]"
+	stay_button.text = ("🚶 Que me siga" if Game.stay else "✋ Que espere") + "  [Q]"
 
 
 func notify(text: String) -> void:
@@ -214,6 +264,11 @@ func close() -> void:
 func _side_pressed(what: String) -> void:
 	if what == "hide":
 		_toggle_ui()
+	elif what == "mute":
+		world.muted = not world.muted
+		mute_button.text = "🔇" if world.muted else "🔊"
+		if world.muted and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+			DisplayServer.tts_stop()
 	elif current == what:
 		close()
 	else:
@@ -222,7 +277,7 @@ func _side_pressed(what: String) -> void:
 
 func _toggle_ui() -> void:
 	hidden_ui = not hidden_ui
-	for node in [tracker, zone_label, prompt, info, profile.get_parent().get_parent()]:
+	for node in [tracker, zone_label, prompt, info, card, hotbar]:
 		node.visible = not hidden_ui
 	for i in side.get_child_count():
 		side.get_child(i).visible = not hidden_ui or i == 1
@@ -231,50 +286,35 @@ func _toggle_ui() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	var handled := true
-	match event.physical_keycode:
-		KEY_ESCAPE:
-			if shade.visible:
-				close()
-			elif dialog.visible:
-				hush()
-			else:
-				open("menu")
-		KEY_M:
-			_side_pressed("map")
-		KEY_J:
-			_side_pressed("missions")
-		KEY_H:
-			_toggle_ui()
-		KEY_F1:
-			if dev:
-				_side_pressed("mods")
-		_:
-			handled = false
-	if handled:
-		get_viewport().set_input_as_handled()
+	var keys := {KEY_M: "map", KEY_J: "missions", KEY_B: "bags", KEY_P: "character",
+		KEY_G: "daily", KEY_K: "shop", KEY_L: "academy"}
+	if dev:
+		keys[KEY_F1] = "mods"
+	var code: Key = event.physical_keycode
+	if code == KEY_ESCAPE:
+		if shade.visible:
+			close()
+		elif dialog.visible:
+			hush()
+		else:
+			open("menu")
+	elif code == KEY_H:
+		_toggle_ui()
+	elif keys.has(code):
+		_side_pressed(keys[code])
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
-# ── Paneles ──
+# ── Paneles ──  (cada panel es una función "_nombre")
 func open(what: String) -> void:
 	current = what
 	for child in list.get_children():
 		child.queue_free()
 	shade.visible = true
 	hush()
-	match what:
-		"menu":
-			_menu()
-		"map":
-			_map()
-		"missions":
-			_missions()
-		"settings":
-			_settings()
-		"help":
-			_help()
-		"mods":
-			_mods()
+	call("_" + what)
 
 
 func _line(text: String, size := 18, color := Color.WHITE) -> Label:
@@ -319,6 +359,13 @@ func _menu() -> void:
 	_button("▶  Continuar", close, list)
 	_button("🗺️  Mapa: viajar a otro lugar", open.bind("map"), list)
 	_button("📜  Misiones", open.bind("missions"), list)
+	_button("🧑  Personaje", open.bind("character"), list)
+	_button("🎒  Mochila", open.bind("bags"), list)
+	_button("🐾  Mascota", open.bind("mascot"), list)
+	_button("🛒  Tienda", open.bind("shop"), list)
+	_button("🎁  Recompensa diaria", open.bind("daily"), list)
+	_button("🏆  Logros", open.bind("achievements"), list)
+	_button("🎓  Academia: cursos, glosario y novedades", open.bind("academy"), list)
 	_button("⚙️  Ajustes", open.bind("settings"), list)
 	_button("❔  Controles", open.bind("help"), list)
 	if dev:
@@ -359,11 +406,12 @@ func _settings() -> void:
 	var mode := DisplayServer.window_get_mode()
 	_check("Pantalla completa", mode == DisplayServer.WINDOW_MODE_FULLSCREEN, func(on):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED))
+	_check("Ciclo de día y noche (según tu reloj)", Game.setting("daycycle", false), func(v): Game.set_setting("daycycle", v))
 
 
 func _help() -> void:
 	title.text = "❔ Controles"
-	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    H — ocultar interfaz\nF1 — mods    Esc — menú", 20)
+	_line("WASD / flechas — caminar\nShift — correr\nEspacio — saltar\nC o Ctrl — agacharse\nE — hablar o retar a un bug\nTab — cambiar entre tú y Oliver\nQ — que el otro espere o te siga\n1 a 4 — habilidades    F — linterna\nArrastrar el ratón — girar la cámara\nRueda — acercar o alejar\n\nM — mapa    J — misiones    B — mochila\nP — personaje    K — tienda    G — recompensa diaria\nL — academia    H — ocultar interfaz\nF1 — mods    Esc — menú", 20)
 
 
 func _mod(key: String, value: Variant) -> void:
@@ -399,6 +447,16 @@ func _mods() -> void:
 	_button("🏁 Volver al inicio del mapa", func():
 		world.teleport(world.spawn)
 		close(), list)
+	_line("Inventario", 20, Color("#fdba74"))
+	_button("🪙 +10 000 monedas", func():
+		Game.save.coins = int(Game.save.coins) + 10000
+		Game.write(), list)
+	_button("🎒 Dame todos los objetos", func():
+		for id in Game.data["items"]:
+			if not Game.owns(id):
+				Game.save["items"][id] = 1
+		Game.write()
+		notify("Mochila llena"), list)
 	_line("Misiones", 20, Color("#fdba74"))
 	_button("✅ Completar las misiones activas", func():
 		for m in Game.MISSIONS:
@@ -410,6 +468,7 @@ func _mods() -> void:
 		Game.save.missions = {}
 		Game.save.zones = []
 		Game.save.xp = 0
+		Game.save.coins = 0
 		Game.write()
 		notify("Progreso borrado"), list)
 	_button("♻️ Restablecer mods", func():
@@ -432,7 +491,22 @@ func _process(_delta: float) -> void:
 	if world.player == null:
 		return
 	zone_label.text = world.here
-	prompt.text = "E · hablar con %s" % world.npcs[world.near].info.name if world.near >= 0 and not dialog.visible and not shade.visible else ""
+	var hint := ""
+	if world.near >= 0:
+		hint = "E · hablar con %s" % world.npcs[world.near].info.name
+	elif world.near_mob >= 0:
+		hint = "E · retar al %s" % world.mobs[world.near_mob].name
+	prompt.text = hint if not dialog.visible and not shade.visible else ""
+	hotbar.visible = not hidden_ui and not dialog.visible and not shade.visible
+	hp_bar.max_value = Game.max_hp()
+	hp_bar.value = Game.hp
+	energy_bar.value = Game.energy
+	var skills := Game.skills()
+	for i in skills.size():
+		var cd: float = world.cooldowns.get(skills[i], 0.0)
+		var skill: Dictionary = Game.data.skills[skills[i]]
+		slots[i].text = "%s\n%s" % [skill.icon, "%.0f s" % ceilf(cd) if cd > 0.0 else str(i + 1)]
+		slots[i].modulate.a = 0.45 if cd > 0.0 or Game.energy < skill.cost else 1.0
 	var p: Vector3 = world.player.position
 	info.text = "x %.1f  y %.1f  z %.1f\nvelocidad %.1f  ·  %s%s\nfps %d" % [p.x, p.y, p.z,
 		world.player.velocity.length(), "en el suelo" if world.player.is_on_floor() else "en el aire",

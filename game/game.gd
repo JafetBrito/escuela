@@ -34,14 +34,32 @@ const MISSIONS := [
 		"text": "Visita las academias de IA, Linux y Filosofía.", "zones": ["Academia de IA", "Academia de Linux", "Academia de Filosofía"]},
 ]
 
+# Lo que ya traes en la mochila el primer día.
+const STARTER := ["gorra_estudiante", "chaqueta_campus", "guantes_basicos", "tenis_campus",
+	"garra_juguete", "gorro_tejido", "collar_cascabel", "mochila_mini"]
+
 var map_id := "campus"
 var save_path := "user://save.json"
-var save := {"xp": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {}}
+var save := {"xp": 0, "coins": 0, "missions": {}, "zones": [], "best": 0.0, "settings": {},
+	"name": "Jafet", "avatar": "hombre", "class": "programmer", "mascot": 8, "skin": "default",
+	"items": {}, "equipped": [], "daily": {"last": "", "streak": 0}, "kills": 0, "wins": 0, "loot": {}}
 var mods := {}
+var data := {}  # datos de la web (game/assets/web.json)
+var who := "jafet"  # a quién controlas: "jafet" o "oliver"
+var stay := false  # el que no controlas, ¿se queda quieto?
+var hp := 100.0
+var energy := 100.0
 
 
 func _ready() -> void:
 	reset_mods()
+	var web = JSON.parse_string(FileAccess.get_file_as_string("res://assets/web.json"))
+	if web is Dictionary:
+		data = web
+	else:
+		OS.alert("Faltan los datos de la web. Genéralos desde la raíz del proyecto con:\nnode game/tools/export-web.mjs", "Oliver Academy")
+	for id in STARTER:
+		save["items"][id] = 1
 	map_id = arg("map", "campus")
 	if not MAPS.has(map_id):
 		map_id = "campus"
@@ -161,8 +179,9 @@ func talk(npc: String) -> String:
 			"ready":
 				save.missions[m.id].state = "done"
 				add_xp(m.xp)
+				save.coins = int(save.coins) + m.xp * 10
 				write()
-				return "¡Muy bien hecho! Completaste «%s».  +%d XP" % [m.title, m.xp]
+				return "¡Muy bien hecho! Completaste «%s».  +%d XP  +%d monedas" % [m.title, m.xp, m.xp * 10]
 			"":
 				save.missions[m.id] = {"state": "active", "got": []}
 				write()
@@ -183,3 +202,139 @@ func marker(npc: String) -> String:
 			if state(m.id) == "":
 				mark = "!"
 	return mark
+
+
+# ── Tienda, mochila y equipo ──
+func item_info(id: String) -> Dictionary:
+	return data["items"].get(id, save.loot.get(id, {"name": id, "icon": "❔", "rarity": "common", "description": "", "kind": "loot"}))
+
+
+func owns(id: String) -> bool:
+	return save["items"].has(id)
+
+
+func give(id: String, amount := 1) -> void:
+	save["items"][id] = int(save["items"].get(id, 0)) + amount
+	write()
+
+
+func buy(id: String) -> bool:
+	var item: Dictionary = data["items"][id]
+	if owns(id) or int(save.coins) < int(item.price):
+		return false
+	save.coins = int(save.coins) - int(item.price)
+	give(id)
+	return true
+
+
+# "" si se puede equipar; si no, por qué.
+func why_not(id: String) -> String:
+	var item: Dictionary = data["items"][id]
+	if item.get("class") != null and item["class"] != save["class"]:
+		return "Requiere la clase %s" % data.classes[item["class"]].name
+	if level() < int(item.get("level", 1)):
+		return "Requiere nivel %d" % int(item.level)
+	return ""
+
+
+# Poner o quitar. En cada ranura de cada personaje cabe una cosa.
+func equip(id: String) -> void:
+	if id in save.equipped:
+		save.equipped.erase(id)
+	elif why_not(id) == "":
+		var item: Dictionary = data["items"][id]
+		if item.has("slot"):
+			for other in save.equipped.duplicate():
+				var o: Dictionary = data["items"][other]
+				if o.get("slot") == item.slot and o.get("owner") == item.owner:
+					save.equipped.erase(other)
+		save.equipped.append(id)
+	write()
+
+
+func mascot() -> Dictionary:
+	for m in data.mascots:
+		if int(m.id) == int(save.mascot):
+			return m
+	return data.mascots[0]
+
+
+func mascot_unlocked(m: Dictionary) -> bool:
+	if not m.sold:
+		return true
+	for id in save["items"]:
+		if int(data["items"].get(id, {}).get("mascot", -1)) == int(m.id):
+			return true
+	return false
+
+
+func avatar() -> Dictionary:
+	for a in data.avatars:
+		if a.id == save.avatar:
+			return a
+	return data.avatars[0]
+
+
+# ── Clases y habilidades ──
+func oliver_class() -> Dictionary:
+	for c in data.oliverClasses.values():
+		if c.pairedWith == save["class"]:
+			return c
+	return data.oliverClasses["bug_hunter"]
+
+
+func skills() -> Array:
+	var list: Array = data.classes[save["class"]].skills if who == "jafet" else oliver_class().skills
+	return list.filter(func(id): return data.skills.has(id)).slice(0, 4)
+
+
+func max_hp() -> float:
+	return 100.0 + 5.0 * (level() - 1)
+
+
+func hero_name() -> String:
+	return save.name if who == "jafet" else "Oliver"
+
+
+# ── Recompensa diaria (como en la web: 7 días, la racha se rompe si faltas uno) ──
+func _day(offset_days := 0) -> String:
+	var local := Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system())
+	return Time.get_date_string_from_unix_time(int(local) + offset_days * 86400)
+
+
+func daily_ready() -> bool:
+	return save.daily.last != _day()
+
+
+func next_streak() -> int:
+	return int(save.daily.streak) + 1 if save.daily.last == _day(-1) else 1
+
+
+func claim_daily() -> Dictionary:
+	if not daily_ready():
+		return {}
+	var streak := next_streak()
+	var reward: Dictionary = data.daily[(streak - 1) % data.daily.size()]
+	save.daily = {"last": _day(), "streak": streak}
+	save.coins = int(save.coins) + int(reward.coins)
+	add_xp(int(reward.xp))
+	write()
+	return reward
+
+
+# ── Logros (se calculan de tu partida) ──
+func achievements() -> Array:
+	var done: int = save.missions.values().filter(func(m): return m.state == "done").size()
+	return [
+		["💬", "Primeras palabras", "Completa tu primera misión.", done >= 1],
+		["🧙", "Héroe del campus", "Completa todas las misiones.", done >= MISSIONS.size()],
+		["📍", "Explorador", "Descubre 15 lugares.", save.zones.size() >= 15],
+		["🗺️", "Cartógrafo", "Descubre 40 lugares.", save.zones.size() >= 40],
+		["🐾", "Patas ágiles", "Completa el circuito.", float(save.best) > 0.0],
+		["⚡", "Relámpago", "Completa el circuito en menos de 45 s.", float(save.best) > 0.0 and float(save.best) < 45.0],
+		["🐛", "Cazabugs", "Vence 5 bugs de código.", int(save.kills) >= 5],
+		["⚔️", "Duelista", "Gana 3 duelos en la arena.", int(save.wins) >= 3],
+		["🛒", "De compras", "Compra algo en la tienda.", save["items"].keys().any(func(i): return data["items"].get(i, {}).has("price"))],
+		["🔥", "Constante", "Racha de 7 días en la recompensa diaria.", int(save.daily.streak) >= 7],
+		["⭐", "Veterano", "Llega al nivel 10.", level() >= 10],
+	]

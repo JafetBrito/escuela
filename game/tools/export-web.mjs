@@ -1,8 +1,10 @@
-// Exporta los mapas de la web a Godot ejecutando el MISMO código que los dibuja
-// (src/components/vr/campus): así cada mapa se edita en un solo sitio.
-// Uso, desde la raíz del repo:  node game/tools/export-maps.mjs [campus hospital ...]
-// Genera game/assets/maps/<id>.glb (geometría) y <id>.json (letreros, zonas, personajes, luces).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Pasa la web al juego ejecutando el MISMO código y datos: así cada mapa, objeto
+// o habilidad se edita en un solo sitio.
+// Uso, desde la raíz del repo:  node game/tools/export-web.mjs [datos campus hospital ...]
+// Genera game/assets/web.json (personaje, tienda, clases...), game/assets/models/
+// y game/assets/maps/<id>.glb + <id>.json.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, openSync, readSync, closeSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
 const MAPS = ['campus', 'hospital', 'santuario', 'caverna', 'oficinas']
@@ -17,10 +19,77 @@ const reg = await load('data/vrNpcRegistry.js')
 const { MASCOTS } = await load('data/mascotRegistry.js')
 const rad = (d) => ((d || 0) * Math.PI) / 180
 
+// ── Datos de la web: personaje, mascotas, clases, tienda, cursos... ──
+// Godot no lee los .glb comprimidos para web: esos se reescriben sin compresión.
+function modelFor(path) {
+  if (path.endsWith('orange_cat.glb')) return 'res://assets/oliver.glb'
+  const src = `public${path}`
+  const fd = openSync(src, 'r')
+  const head = Buffer.alloc(65536)
+  readSync(fd, head, 0, head.length, 0)
+  closeSync(fd)
+  if (!/EXT_meshopt_compression|KHR_mesh_quantization/.test(head.toString('latin1'))) return `res://../${src}`
+  const name = path.split('/').pop()
+  execFileSync(process.execPath, ['game/tools/glb-for-godot.mjs', src, `game/assets/models/${name}`])
+  return `res://assets/models/${name}`
+}
+
+const plain = (html) => (html ?? '').replace(/<\/(p|h\d|li|ul|ol)>/g, '\n').replace(/<li>/g, '• ').replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim()
+
+async function exportData() {
+  mkdirSync('game/assets/models', { recursive: true })
+  const d = (f) => load(`data/${f}`)
+  const game = await load('stores/useGameStore.js')
+  const shop = await d('shopRegistry.js')
+  const gear = await d('equipmentRegistry.js')
+  const skins = await d('skinsRegistry.js')
+  const skills = (await d('skillRegistry.js')).SKILL_REGISTRY
+  const news = await d('patchNotesRegistry.js')
+  const courses = (await d('courses.json')).default
+  const site = (await load('config/project.js')).PROJECT.siteUrl
+  const pick = (obj, f) => Object.fromEntries(Object.values(obj).map((v) => [v.id, f(v)]))
+
+  const items = {}
+  for (const g of gear.EQUIPMENT_REGISTRY) {
+    items[g.id] = { name: g.name, icon: g.icon, rarity: 'common', description: g.description, kind: 'equipment', slot: g.slot, owner: g.owner, class: g.requiredClass, level: g.requiredLevel, stats: g.stats }
+  }
+  // Las llaves de curso se venden con dinero real: no van en el juego.
+  for (const s of shop.SHOP_ITEMS.filter((s) => s.price)) {
+    const kind = s.mascotId ? 'mascot' : s.category === 'prompts' ? 'prompt' : s.category === 'objetos' || s.kind ? 'object' : 'cosmetic'
+    const stats = Array.isArray(s.stats) ? s.stats : s.stats ? [s.stats] : []
+    items[s.id] = { name: s.name, icon: s.icon, rarity: s.rarity, description: s.description, kind, price: s.price, mascot: s.mascotId, stats, promptText: s.promptText }
+  }
+
+  const sold = new Set(shop.SHOP_ITEMS.map((s) => s.mascotId).filter(Boolean))
+  const data = {
+    site,
+    avatars: [
+      ...game.PLAYER_AVATARS.map((a) => ({ id: a.id, icon: a.icon, name: a.label, model: modelFor(a.modelPath), rot: a.modelRotationY ?? 0, tint: a.color })),
+      { id: 'profesor', icon: '🧙', name: 'Jafet (profesor)', model: modelFor('/MODELOS 3D/NPC/mage_elder.glb'), rot: 0, tint: '#818cf8' },
+    ],
+    mascots: MASCOTS.filter((m) => m.modelPath).map((m) => ({ id: m.id, name: m.name, model: modelFor(m.modelPath), rot: m.modelRotationY ?? 0, sold: sold.has(m.id) })),
+    skins: skins.SKINS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
+    classes: pick(game.PLAYER_CLASSES, (c) => ({ name: c.name, icon: c.icon, color: c.color, role: c.role, resource: c.resourceType, armor: c.armor, description: c.description, stats: c.stats, baseStats: c.baseStats, skills: c.startSkills })),
+    oliverClasses: pick(game.OLIVER_CLASSES, (c) => ({ name: c.name, icon: c.icon, pairedWith: c.pairedWith, description: c.description, skills: c.startSkills })),
+    skills: pick(skills, (s) => ({ name: s.name, icon: s.icon, cooldown: s.cooldownMs / 1000, cost: s.energyCost, description: s.description, color: s.vfxColor })),
+    rarity: shop.ITEM_RARITY,
+    items,
+    daily: (await d('dailyRewardsRegistry.js')).DAILY_CYCLE,
+    questions: (await d('battleQuestions.js')).BATTLE_QUESTIONS,
+    mobs: (await d('mobRegistry.js')).MOB_TYPES,
+    glossary: (await d('glossaryRegistry.js')).GLOSSARY.map((g) => ({ term: g.term, icon: g.icon, category: g.category, summary: g.summary, text: plain(g.content) })),
+    courses: courses.map((c) => ({ id: c.id, title: c.title, icon: c.icon, category: c.category, difficulty: c.difficulty })),
+    news: [...news.PATCH_NOTES, ...news.PATCH_NOTES_ARCHIVE].slice(0, 6).map((n) => ({ version: n.version, date: n.date, title: n.title, emoji: n.emoji, changes: n.changes.map((c) => ({ icon: c.icon, text: c.text })) })),
+  }
+  writeFileSync('game/assets/web.json', JSON.stringify(data))
+  console.log(`datos: ${data.mascots.length} mascotas · ${Object.keys(data.classes).length} clases · ${Object.keys(items).length} objetos · ${data.courses.length} cursos · ${data.questions.length} preguntas · ${data.glossary.length} entradas`)
+}
+
 // ── Escritor de glTF: una malla por geometría distinta, muchos nodos que la comparten ──
 function glbWriter() {
   const gltf = {
-    asset: { version: '2.0', generator: 'oliver export-maps' },
+    asset: { version: '2.0', generator: 'oliver export-web' },
     extensionsUsed: ['KHR_materials_unlit'],
     scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [],
     materials: [
@@ -166,5 +235,8 @@ function exportMap(id) {
 
 mkdirSync('game/assets/maps', { recursive: true })
 const wanted = process.argv.slice(2)
-for (const id of wanted.length ? wanted : MAPS) exportMap(id)
+for (const id of wanted.length ? wanted : ['datos', ...MAPS]) {
+  if (id === 'datos') await exportData()
+  else exportMap(id)
+}
 await vite.close()

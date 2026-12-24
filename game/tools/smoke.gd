@@ -45,9 +45,21 @@ func _run() -> void:
 			await _press(pair[0])
 			if world.hud.current != pair[1]:
 				_check("tecla %s en %s" % [OS.get_keycode_string(pair[0]), id], false)
-		for panel in ["settings", "help"]:
+		for panel in ["settings", "help", "character", "bags", "shop", "daily", "mascot", "achievements",
+				"academy", "courses", "glossary", "news", "arena"]:
 			world.hud.open(panel)
 			await process_frame
+			if world.hud.list.get_child_count() == 0:
+				_check("panel %s vacío en %s" % [panel, id], false)
+		world.hud.start_duel({"name": "Rival", "icon": "⚔️", "hp": 50.0, "level": 1})
+		await process_frame
+		world.hud.duel.use(game.skills()[0])
+		world.hud._redraw()
+		await process_frame
+		await process_frame
 		world.hud.close()
+		await _press(KEY_TAB)
+		_check("%s: Tab cambia a Oliver" % id, game.who != "jafet" or id == "course")
+		await _press(KEY_1)
 	print("Resultado: %s" % ("TODO OK" if failures == 0 else "%d FALLAS" % failures))
 	quit(1 if failures else 0)

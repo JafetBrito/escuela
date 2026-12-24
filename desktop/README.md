@@ -21,15 +21,22 @@ La primera compilación tarda varios minutos.
 Menú **Jugar**. Los mapas se generan antes (una vez, y cada vez que cambie un
 mapa de la web):
 
-    node game/tools/export-maps.mjs
+    node game/tools/export-web.mjs
 
 Necesita [Godot 4.8](https://godotengine.org) en
 `%USERPROFILE%\Tools\Godot\` o la variable `GODOT_BIN` con la ruta del `.exe`.
 El juego está en `../game/`; también se abre con `godot --path game`.
 
-En el juego: WASD, Espacio, Shift, C (agacharse), E (hablar), M (mapa),
-J (misiones), H (ocultar interfaz), Esc (menú) y F1 (mods de desarrollador,
-solo en compilaciones de depuración).
+Juegas con tu avatar y Oliver te sigue. Teclas: WASD, Espacio, Shift, C
+(agacharse), E (hablar o retar), Tab (cambiar a Oliver), Q (que espere o te
+siga), 1-4 (habilidades), F (linterna), M (mapa), J (misiones), B (mochila),
+P (personaje), K (tienda), G (recompensa diaria), L (academia), H (ocultar
+interfaz), Esc (menú) y F1 (mods de desarrollador, solo en depuración).
+
+El mismo comando de exportación pasa al juego las clases, habilidades, tienda,
+preguntas, cursos y novedades de `src/data/`. Cursos, biblioteca, tareas o
+foro se abren en el navegador. La partida del juego es local: todavía no se
+sincroniza con la cuenta de la web.
 
 Pruebas (terminan solas y dicen `TODO OK`):
 

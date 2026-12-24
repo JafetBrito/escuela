@@ -1,13 +1,15 @@
-# Base de todos los mundos: cielo, Oliver (andar, correr, saltar, agacharse,
-# volar), cámara, personajes, zonas e interfaz. Cada mapa implementa build().
+# Base de todos los mundos: cielo, Jafet y su mascota Oliver (andar, correr,
+# saltar, agacharse, volar), cámara, personajes, zonas e interfaz.
+# Cada mapa implementa build().
 extends Node3D
 
-const HUD := preload("res://hud.gd")
+const HUD := preload("res://menus.gd")
+const Duel := preload("res://duel.gd")
 const GRAVITY := 16.0
 const JUMP := 6.0
 const STEP := 0.22  # altura que se sube sin saltar
-const STAND := 0.9
-const CROUCH := 0.5
+const STAND := {"jafet": 1.7, "oliver": 0.9}
+const CROUCH := {"jafet": 1.1, "oliver": 0.5}
 const REACH := 3.5
 
 var radius := 600.0
@@ -20,7 +22,15 @@ var checkpoint := Vector3.ZERO
 var player: CharacterBody3D
 var shape: CapsuleShape3D
 var col: CollisionShape3D
-var cat: Node3D
+var rigs := {}  # "jafet" y "oliver": uno lo controlas, el otro acompaña
+var trail: Array[Vector3] = []
+var flashlight: SpotLight3D
+var cooldowns := {}
+var effects := {}  # habilidad → segundos que le quedan
+var muted := false
+var mobs: Array = []
+var near_mob := -1
+var walk_dir := Vector3.ZERO
 var arm: SpringArm3D
 var cam: Camera3D
 var hud: CanvasLayer
@@ -63,6 +73,22 @@ func _ready() -> void:
 		player.position = spawn
 		checkpoint = spawn
 	_follow()
+	Game.changed.connect(_on_changed)
+	_looks = _look_key()
+
+
+var _looks := ""
+
+
+func _look_key() -> String:
+	return str([Game.save.avatar, Game.save.mascot, Game.save.skin, Game.save.equipped])
+
+
+# Si cambias de avatar, mascota o ropa, se rehacen los modelos.
+func _on_changed() -> void:
+	if _look_key() != _looks:
+		_looks = _look_key()
+		refresh_looks()
 
 
 func build() -> void:
@@ -252,6 +278,13 @@ func _ground_npcs() -> void:
 		round_solid(0.45, npc.at)
 
 
+func interact() -> void:
+	if near >= 0:
+		talk()
+	elif near_mob >= 0:
+		hud.start_duel(mobs[near_mob])
+
+
 func talk() -> void:
 	if near < 0:
 		return
@@ -261,10 +294,55 @@ func talk() -> void:
 	if text == "":
 		text = npc.info.lines[npc.line % npc.info.lines.size()]
 		npc.line += 1
-	hud.say(npc.info.name, Color(npc.info.color), text)
+	speak(text)
+	if npc.info.name == "Mercader Korin":
+		hud.open("shop")
+		hud.notify("Korin: " + text)
+	else:
+		hud.say(npc.info.name, Color(npc.info.color), text)
 
 
-# ── Oliver y cámara ──
+# Voz de Windows (si hay una en español instalada).
+func speak(text: String) -> void:
+	if muted or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	var voices := DisplayServer.tts_get_voices_for_language("es")
+	DisplayServer.tts_stop()
+	if not voices.is_empty():
+		DisplayServer.tts_speak(text, voices[0])
+
+
+# ── Bugs de código (como en el campus de la web) ──
+func add_mob(at: Vector3) -> void:
+	var info: Dictionary = Game.data.mobs["bug-de-codigo"]
+	var node := Node3D.new()
+	node.position = at
+	var body := SphereMesh.new()
+	body.radius = 0.4
+	body.height = 0.55
+	body.radial_segments = 8
+	body.rings = 4
+	body.material = mat(Color(info.color))
+	var mi := MeshInstance3D.new()
+	mi.mesh = body
+	mi.position.y = 0.35
+	node.add_child(mi)
+	label("%s %s  Nv.%d" % [info.icon, info.name, info.level], Vector3(0, 1.2, 0), 40, Color("#fca5a5"), node)
+	add_child(node)
+	mobs.append({"root": node, "home": at, "name": info.name, "icon": info.icon, "color": info.color,
+		"hp": float(info.maxHp), "level": int(info.level), "loot": info.loot, "mob": true})
+
+
+func remove_mob(foe: Dictionary) -> void:
+	for i in mobs.size():
+		if mobs[i].root == foe.get("root"):
+			mobs[i].root.queue_free()
+			mobs.remove_at(i)
+			near_mob = -1
+			return
+
+
+# ── Jafet, Oliver y cámara ──
 func _player() -> void:
 	player = CharacterBody3D.new()
 	player.floor_snap_length = 0.3
@@ -273,16 +351,17 @@ func _player() -> void:
 	shape.radius = 0.25
 	col.shape = shape
 	player.add_child(col)
-	_set_height(STAND)
-	cat = Node3D.new()
-	var m := model("res://assets/oliver.glb")
-	m.scale = Vector3.ONE * 1.8
-	cat.add_child(m)
-	cat.rotation.y = PI
-	player.add_child(cat)
+	_set_height(STAND[Game.who])
 	player.position = spawn
 	checkpoint = spawn
 	add_child(player)
+	refresh_looks()
+	flashlight = SpotLight3D.new()
+	flashlight.spot_range = 18.0
+	flashlight.spot_angle = 32.0
+	flashlight.light_energy = 4.0
+	flashlight.visible = false
+	add_child(flashlight)
 	arm = SpringArm3D.new()
 	arm.margin = 0.2
 	arm.add_excluded_object(player.get_rid())
@@ -293,6 +372,95 @@ func _player() -> void:
 	cam = Camera3D.new()
 	cam.fov = Game.setting("fov", 65.0)
 	arm.add_child(cam)
+	reset_buddy()
+
+
+func buddy() -> String:
+	return "oliver" if Game.who == "jafet" else "jafet"
+
+
+# Crea (o rehace) los dos modelos según avatar, mascota, color y adornos.
+func refresh_looks() -> void:
+	for who in ["jafet", "oliver"]:
+		var at := Transform3D(Basis.from_euler(Vector3(0, PI, 0)), spawn)
+		if rigs.has(who):
+			at = rigs[who].transform
+			rigs[who].queue_free()
+		var info: Dictionary = Game.avatar() if who == "jafet" else Game.mascot()
+		var m := model(info.model)
+		var holder := Node3D.new()  # la orientación propia de cada modelo
+		holder.rotation.y = info.rot
+		holder.add_child(m)
+		var b := _bounds(m)
+		if info.model == "res://assets/oliver.glb":
+			m.scale = Vector3.ONE * 1.8
+			m.position = Vector3.ZERO
+		else:
+			var tall: float = 1.7 if who == "jafet" else (0.65 if info.name == "Gato" else 0.95)
+			var k := tall / maxf(b.size.y, 0.001)
+			var center := b.get_center()
+			m.scale *= k
+			m.position = Vector3(-center.x, -b.position.y, -center.z) * k
+		var rig := Node3D.new()
+		var body := Node3D.new()  # lo que rebota al andar
+		body.add_child(holder)
+		rig.add_child(body)
+		rig.transform = at
+		if who == "oliver":
+			_dress(body, info)
+		add_child(rig)
+		rigs[who] = rig
+
+
+func _dress(body: Node3D, info: Dictionary) -> void:
+	for skin: Dictionary in Game.data.skins:
+		if skin.id == Game.save.skin and skin.color != null:
+			var tint := mat(Color(Color(skin.color), 0.45))
+			for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+				mi.material_overlay = tint
+	var icons := ""
+	for id in Game.save.equipped:
+		var item: Dictionary = Game.item_info(id)
+		if item.kind == "cosmetic" or (item.kind == "equipment" and item.owner == "oliver"):
+			icons += item.icon
+	if icons != "":
+		label(icons, Vector3(0, 0.95 if info.name == "Gato Naranja" else 1.2, 0), 40, Color.WHITE, body)
+
+
+# El acompañante vuelve justo detrás de ti.
+func reset_buddy() -> void:
+	trail.clear()
+	var back := Vector3(0.7, 0, 1.0).rotated(Vector3.UP, yaw)
+	rigs[buddy()].position = player.position + back
+	rigs[Game.who].position = player.position
+
+
+func switch_character() -> void:
+	var next := buddy()
+	if STAND[next] > shape.height and player.test_move(player.global_transform, Vector3(0, STAND[next] - shape.height, 0)):
+		hud.notify("Aquí no cabe %s" % ("Oliver" if next == "oliver" else Game.save.name))
+		return
+	var there: Vector3 = rigs[next].position
+	Game.who = next
+	crouched = false
+	_set_height(STAND[next])
+	if Game.stay:  # cada uno donde lo dejaste
+		player.position = there
+		player.velocity = Vector3.ZERO
+		checkpoint = there
+		trail.clear()
+	else:
+		reset_buddy()
+	cooldowns.clear()
+	Game.changed.emit()
+
+
+func toggle_stay() -> void:
+	Game.stay = not Game.stay
+	trail.clear()
+	var other: String = "Oliver" if buddy() == "oliver" else Game.save.name
+	hud.notify("%s %s" % [other, "se queda aquí" if Game.stay else "te sigue"])
+	Game.changed.emit()
 
 
 func _set_height(h: float) -> void:
@@ -304,11 +472,77 @@ func teleport(to: Vector3) -> void:
 	player.position = to
 	player.velocity = Vector3.ZERO
 	checkpoint = to
+	if not Game.stay:
+		reset_buddy()
 
 
 func _follow() -> void:
-	arm.position = player.position + Vector3(0, 0.6 if crouched else 1.2, 0)
+	var eye: float = 0.6 if crouched else 1.2
+	if Game.who == "jafet":
+		eye = 1.0 if crouched else 1.6
+	arm.position = player.position + Vector3(0, eye, 0)
 	arm.rotation = Vector3(pitch, yaw, 0)
+
+
+# ── Habilidades (teclas 1 a 4) ──
+func cast(slot: int) -> void:
+	var list := Game.skills()
+	if slot >= list.size():
+		return
+	var id: String = list[slot]
+	var skill: Dictionary = Game.data.skills[id]
+	if cooldowns.get(id, 0.0) > 0.0:
+		return
+	if Game.energy < skill.cost:
+		hud.notify("⚡ Sin energía para %s" % skill.name)
+		return
+	Game.energy -= skill.cost
+	cooldowns[id] = skill.cooldown
+	effects[id] = 3.0
+	_burst(Color(skill.color))
+	if id == "pounce":  # salto felino de verdad
+		player.velocity.y = 7.0
+		effects[id] = 0.6
+	hud.notify("%s %s" % [skill.icon, skill.name])
+	if near_mob >= 0:
+		hud.start_duel(mobs[near_mob])
+
+
+func _burst(color: Color) -> void:
+	var p := CPUParticles3D.new()
+	var dot := SphereMesh.new()
+	dot.radius = 0.05
+	dot.height = 0.1
+	var m := mat(color)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dot.material = m
+	p.mesh = dot
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = 40
+	p.lifetime = 0.7
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.0
+	p.position = player.position + Vector3(0, shape.height * 0.6, 0)
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
+
+
+func toggle_flashlight() -> void:
+	if not Game.owns("linterna"):
+		hud.notify("🔦 Aún no tienes linterna: cómprala en la tienda")
+		return
+	flashlight.visible = not flashlight.visible
+
+
+func take_photo() -> void:
+	DirAccess.make_dir_recursive_absolute("user://fotos")
+	var file := "user://fotos/foto_%d.png" % Time.get_unix_time_from_system()
+	get_viewport().get_texture().get_image().save_png(file)
+	hud.notify("📸 Foto guardada en " + ProjectSettings.globalize_path(file))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -321,9 +555,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			arm.spring_length = maxf(1.5, arm.spring_length - 0.5)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			arm.spring_length = minf(30.0 if OS.is_debug_build() else 10.0, arm.spring_length + 0.5)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_E:
-			talk()
+	elif event is InputEventKey and event.pressed and not event.echo and not hud.blocking():
+		match event.physical_keycode:
+			KEY_E:
+				interact()
+			KEY_TAB:
+				switch_character()
+			KEY_Q:
+				toggle_stay()
+			KEY_F:
+				toggle_flashlight()
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				cast(event.physical_keycode - KEY_1)
 
 
 func _key(keys: Array) -> bool:
@@ -358,23 +601,32 @@ func _physics_process(delta: float) -> void:
 	var flying: bool = mods.fly or mods.noclip
 	col.disabled = mods.noclip
 	arm.collision_mask = 0 if mods.noclip else 1
-	cat.scale = Vector3.ONE * mods.size
+	var hero: Node3D = rigs[Game.who]
+	var full: float = STAND[Game.who]
+	var low: float = CROUCH[Game.who]
+	hero.scale = Vector3.ONE * mods.size
+	rigs[buddy()].scale = Vector3.ONE
 
 	# Agacharse: la cápsula se encoge; solo se levanta si hay espacio encima.
 	if want_crouch and not flying and not crouched:
 		crouched = true
-		_set_height(CROUCH)
+		_set_height(low)
 	elif crouched and (flying or not want_crouch):
-		if flying or not player.test_move(player.global_transform, Vector3(0, STAND - CROUCH, 0)):
+		if flying or not player.test_move(player.global_transform, Vector3(0, full - low, 0)):
 			crouched = false
-			_set_height(STAND)
+			_set_height(full)
 	if crouched:
-		cat.scale.y *= 0.6
+		hero.scale.y *= low / full + 0.05
 
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw).limit_length()
 	var speed: float = (run_speed if running else walk_speed) * mods.speed * (0.45 if crouched else 1.0)
 	player.velocity.x = dir.x * speed
 	player.velocity.z = dir.z * speed
+
+	if effects.has("pounce"):
+		var ahead := Vector3(0, 0, 8.0).rotated(Vector3.UP, rigs[Game.who].rotation.y)
+		player.velocity.x = ahead.x
+		player.velocity.z = ahead.z
 
 	var pressed := want_jump and not jump_was
 	jump_was = want_jump
@@ -413,16 +665,51 @@ func _physics_process(delta: float) -> void:
 		teleport(checkpoint)
 		hud.notify("💦 ¡Ups! De vuelta al último punto")
 
-	# El modelo no trae animaciones: el paso se simula con rebote y balanceo.
+	walk_dir = dir
+	hero.position = player.position
 	if dir != Vector3.ZERO:
 		walk_time += delta * speed * 3.0
-		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(dir.x, dir.z), 12.0 * delta)
-		cat.position.y = absf(sin(walk_time)) * (0.03 if crouched else 0.08)
-		cat.rotation.z = sin(walk_time) * 0.05
-	else:
-		cat.position.y = move_toward(cat.position.y, 0.0, delta)
-		cat.rotation.z = move_toward(cat.rotation.z, 0.0, delta)
+		hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x, dir.z), 12.0 * delta)
+	_animate(hero, dir != Vector3.ZERO, delta)
+	_move_buddy(delta)
 	_follow()
+
+
+# Los modelos no traen animaciones: el paso se simula con rebote y balanceo.
+func _animate(rig: Node3D, moving: bool, delta: float) -> void:
+	var body: Node3D = rig.get_child(0)
+	if moving:
+		body.position.y = absf(sin(walk_time)) * 0.07
+		body.rotation.z = sin(walk_time) * 0.05
+	else:
+		body.position.y = move_toward(body.position.y, 0.0, delta)
+		body.rotation.z = move_toward(body.rotation.z, 0.0, delta)
+
+
+# El acompañante pisa por donde pisaste: así no atraviesa paredes.
+func _move_buddy(delta: float) -> void:
+	var rig: Node3D = rigs[buddy()]
+	if Game.stay:
+		_animate(rig, false, delta)
+		return
+	if trail.is_empty() or trail[-1].distance_to(player.position) > 0.1:
+		trail.append(player.position)
+	# tira del rastro lo que ya quede a más de 1,3 m por detrás de ti
+	var behind := 0.0
+	var target := rig.position
+	for i in range(trail.size() - 1, 0, -1):
+		behind += trail[i].distance_to(trail[i - 1])
+		if behind >= 1.3:
+			target = trail[i - 1]
+			for j in i - 1:
+				trail.pop_front()
+			break
+	var step := target - rig.position
+	rig.position = rig.position.lerp(target, minf(1.0, 10.0 * delta))
+	var moving := Vector2(step.x, step.z).length() > 0.05
+	if moving:
+		rig.rotation.y = lerp_angle(rig.rotation.y, atan2(step.x, step.z), 10.0 * delta)
+	_animate(rig, moving, delta)
 
 
 # Sube escalones bajos sin saltar.
@@ -464,7 +751,38 @@ func _process(delta: float) -> void:
 		here = zone
 		if zone != "":
 			Game.discover(zone)
+	_update_hero(delta)
 	_shot()
+
+
+func _update_hero(delta: float) -> void:
+	Game.energy = minf(100.0, Game.energy + 6.0 * delta)
+	Game.hp = minf(Game.max_hp(), Game.hp + 2.0 * delta)
+	for id in cooldowns:
+		cooldowns[id] = maxf(0.0, cooldowns[id] - delta)
+	near_mob = -1
+	for i in mobs.size():
+		var mob: Dictionary = mobs[i]
+		var home: Vector3 = mob.home
+		mob.root.position = home + Vector3(sin(time * 0.6 + i * 2.0), 0, cos(time * 0.4 + i)) * 2.5
+		if player.position.distance_to(mob.root.position) < 2.5:
+			near_mob = i
+	flashlight.position = player.position + Vector3(0, shape.height, 0)
+	flashlight.rotation = Vector3(pitch * 0.4, yaw, 0)
+	# efectos de las habilidades sobre quien controlas
+	var see_through := 0.0
+	var rainbow := false
+	for id in effects.keys():
+		effects[id] -= delta
+		if effects[id] <= 0.0:
+			effects.erase(id)
+			continue
+		if id in ["shadow_stalk", "ghost_form", "camouflage_coat"]:
+			see_through = 0.75
+		rainbow = rainbow or id == "chromatic_fur"
+	for mi: MeshInstance3D in rigs[Game.who].find_children("*", "MeshInstance3D", true, false):
+		mi.transparency = see_through
+	rigs[Game.who].get_child(0).scale = Vector3.ONE * (1.0 + (0.08 * sin(time * 20.0) if rainbow else 0.0))
 
 
 # --shot=foto.png [--walk=0 --talk --panel=mods --frames=100]
@@ -476,7 +794,7 @@ func _shot() -> void:
 	bot = {"move": Vector2(-0.6, -1)} if frame < 50 and Game.arg("walk", "1") == "1" else {"move": Vector2.ZERO}
 	if frame == 80:
 		if Game.arg("talk", "") != "":
-			talk()
+			interact()
 		if Game.arg("panel", "") != "":
 			hud.open(Game.arg("panel", ""))
 	if frame == int(Game.arg("frames", "100")):
