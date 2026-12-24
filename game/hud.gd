@@ -6,6 +6,7 @@ var world: Node3D
 var card: PanelContainer
 var profile: Label
 var courses_button: Button
+var hide_button: Button
 var hp_bar: ProgressBar
 var energy_bar: ProgressBar
 var xp_bar: ProgressBar
@@ -96,21 +97,25 @@ func _ready() -> void:
 	side = VBoxContainer.new()
 	side.anchor_left = 1.0
 	side.anchor_right = 1.0
-	side.offset_left = -62
+	side.offset_left = -170
 	side.offset_top = 10
 	side.add_theme_constant_override("separation", 5)
 	add_child(side)
-	var buttons := [["👤", "account", "Tu cuenta de la web"], ["⚙️", "settings", "Ajustes"], ["👁️", "hide", "Ocultar interfaz (H)"], ["🎁", "daily", "Recompensa diaria (G)"],
-		["🎒", "bags", "Mochila (B)"], ["🛒", "shop", "Tienda (K)"], ["🐾", "mascot", "Tu mascota"], ["🗺️", "map", "Mapa (M)"],
-		["📜", "missions", "Misiones (J)"], ["🏫", "academy", "Escuelas y cursos (L)"], ["⚔️", "arena", "Arena"], ["🔊", "mute", "Silenciar la voz"]]
+	var buttons := [["👤", "account", "Mi cuenta", ""], ["🗺️", "map", "Mapa", "M"], ["📜", "missions", "Misiones", "J"],
+		["🏫", "academy", "Escuelas", "L"], ["🎒", "bags", "Mochila", "B"], ["🛒", "shop", "Tienda", "K"], ["🐾", "mascot", "Mascota", ""],
+		["🎁", "daily", "Premio diario", "G"], ["⚔️", "arena", "Arena", ""], ["⚙️", "settings", "Ajustes", ""], ["🔊", "mute", "Voz", ""],
+		["👁️", "hide", "Ocultar", "H"]]
 	if dev:
-		buttons.append(["🛠️", "mods", "Mods de desarrollador (F1)"])
+		buttons.append(["🛠️", "mods", "Mods", "F1"])
 	for d in buttons:
-		var b := _button(d[0], _side_pressed.bind(d[1]), side, 19)
-		b.tooltip_text = d[2]
-		b.custom_minimum_size = Vector2(48, 48)
+		var b := _button("%s  %s" % [d[0], d[2]], _side_pressed.bind(d[1]), side, 15)
+		b.tooltip_text = d[2] if d[3] == "" else "%s (%s)" % [d[2], d[3]]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(156, 40)
 		if d[1] == "mute":
 			mute_button = b
+		elif d[1] == "hide":
+			hide_button = b
 
 	# habilidades, cambio de personaje y "quédate / sígueme"
 	hotbar = HBoxContainer.new()
@@ -271,7 +276,7 @@ func _side_pressed(what: String) -> void:
 		_toggle_ui()
 	elif what == "mute":
 		world.muted = not world.muted
-		mute_button.text = "🔇" if world.muted else "🔊"
+		mute_button.text = "🔇  Sin voz" if world.muted else "🔊  Voz"
 		if world.muted and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 			DisplayServer.tts_stop()
 	elif current == what:
@@ -285,7 +290,7 @@ func _toggle_ui() -> void:
 	for node in [tracker, zone_label, prompt, info, card, courses_button, hotbar]:
 		node.visible = not hidden_ui
 	for i in side.get_child_count():
-		side.get_child(i).visible = not hidden_ui or i == 1
+		side.get_child(i).visible = not hidden_ui or side.get_child(i) == hide_button
 
 
 func _unhandled_input(event: InputEvent) -> void:

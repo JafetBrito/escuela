@@ -96,6 +96,11 @@ func _run() -> void:
 		var p: Vector3 = world.player.position
 		_check("%s: carga y Oliver pisa suelo (y=%.2f, %d personajes, %d zonas)" % [id, p.y, world.npcs.size(), world.zones.size()],
 			game.map_id == id and world.player.is_on_floor())
+		if id == "plaza":
+			for who in ["hombre", "mujer"]:
+				game.save.avatar = who
+				world.refresh_looks()
+				_check("%s con brazos y piernas corregidos" % who, not world.rigs.jafet.get_meta("pose").is_empty())
 		for pair in [[KEY_M, "map"], [KEY_J, "missions"], [KEY_F1, "mods"], [KEY_ESCAPE, ""], [KEY_ESCAPE, "menu"], [KEY_ESCAPE, ""]]:
 			await _press(pair[0])
 			if world.hud.current != pair[1]:

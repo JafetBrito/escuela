@@ -10,6 +10,11 @@ const JUMP := 6.0
 const STEP := 0.22  # altura que se sube sin saltar
 const STAND := {"jafet": 1.7, "oliver": 0.9}
 const CROUCH := {"jafet": 1.1, "oliver": 0.5}
+# Medidas de cada humano en su propio modelo (alto 1, centro en 0): ver pose.gdshader
+const POSE := {
+	"hombre.glb": {"shoulder_y": 0.18, "shoulder_z": 0.11, "waist_y": -0.06, "leg_y": -0.05, "drop": 0.66},
+	"mujer.glb": {"shoulder_y": 0.245, "shoulder_z": 0.095, "waist_y": 0.17, "leg_y": -0.22, "drop": 1.33},
+}
 const REACH := 3.5
 
 var radius := 600.0
@@ -441,10 +446,42 @@ func refresh_looks() -> void:
 		body.add_child(holder)
 		rig.add_child(body)
 		rig.transform = at
+		rig.set_meta("pose", _pose(m, info.model))
 		if who == "oliver":
 			_dress(body, info)
 		add_child(rig)
 		rigs[who] = rig
+
+
+func _pose(m: Node3D, path: String) -> Array:
+	var made: Array = []
+	var sizes = POSE.get(path.get_file())
+	if sizes == null:
+		return made
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var to_model := mi.transform
+		var parent := mi.get_parent()
+		while parent != m:
+			to_model = parent.transform * to_model
+			parent = parent.get_parent()
+		for s in mi.mesh.get_surface_count():
+			var old := mi.get_active_material(s) as BaseMaterial3D
+			var mat_pose := ShaderMaterial.new()
+			mat_pose.shader = preload("res://pose.gdshader")
+			if old:
+				mat_pose.set_shader_parameter("albedo", old.albedo_color)
+				mat_pose.set_shader_parameter("albedo_tex", old.albedo_texture)
+				mat_pose.set_shader_parameter("orm_tex", old.roughness_texture)
+				mat_pose.set_shader_parameter("normal_tex", old.normal_texture if old.normal_enabled else null)
+				mat_pose.set_shader_parameter("roughness_mul", old.roughness)
+				mat_pose.set_shader_parameter("metallic_mul", old.metallic)
+			mat_pose.set_shader_parameter("to_model", Projection(to_model))
+			mat_pose.set_shader_parameter("from_model", Projection(to_model.affine_inverse()))
+			for key: String in sizes:
+				mat_pose.set_shader_parameter(key, sizes[key])
+			mi.set_surface_override_material(s, mat_pose)
+			made.append(mat_pose)
+	return made
 
 
 func _dress(body: Node3D, info: Dictionary) -> void:
@@ -715,6 +752,11 @@ func _physics_process(delta: float) -> void:
 # Los modelos no traen animaciones: el paso se simula con rebote y balanceo.
 func _animate(rig: Node3D, moving: bool, delta: float) -> void:
 	var body: Node3D = rig.get_child(0)
+	var swing: float = move_toward(rig.get_meta("swing", 0.0), 0.45 if moving else 0.0, delta * 4.0)
+	rig.set_meta("swing", swing)
+	for m: ShaderMaterial in rig.get_meta("pose", []):
+		m.set_shader_parameter("swing", swing)
+		m.set_shader_parameter("phase", walk_time)
 	if moving:
 		body.position.y = absf(sin(walk_time)) * 0.07
 		body.rotation.z = sin(walk_time) * 0.05
