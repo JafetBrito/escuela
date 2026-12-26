@@ -46,7 +46,9 @@ body {
   background-color: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  /* clip y no hidden: hidden convertía al body en contenedor de scroll y
+     ningún `sticky` de la app se quedaba fijo. */
+  overflow-x: clip;
 }
 
 #root {

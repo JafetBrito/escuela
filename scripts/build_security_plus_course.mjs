@@ -2,10 +2,14 @@
 // Uso: node scripts/build_security_plus_course.mjs
 // Para añadir una clase publicada: agrégala a CLASES (número, videoId, etc.), corre el
 // script y ejecuta la migración otra vez (es idempotente).
-import { writeFileSync } from 'node:fs'
+// El texto completo de cada video (para leer la clase sin audio) está en
+// security_plus_textos.json: [quién habla, lo que dice], copiado de la narración;
+// `inicios` marca en qué línea empieza cada capítulo.
+import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const COURSE_ID = 'course-security-plus'
+const TEXTOS = JSON.parse(readFileSync('scripts/security_plus_textos.json', 'utf8'))
 
 // Temario del curso (plan aprobado; datos del examen comprobados el 27-11-2026).
 const TEMARIO = [
@@ -30,6 +34,7 @@ const TEMARIO = [
 const CLASES = [
   {
     num: '1',
+    inicios: [0, 5, 10, 15, 26, 40, 51, 58, 79, 93],
     videoId: 'IqjVRPuJ70s',
     titulo: 'La tríada CIA con 3 desastres reales',
     resumen: 'Tres desastres reales, y cada uno rompió un pilar distinto de la seguridad. La base de todo el examen: confidencialidad, integridad y disponibilidad, el no repudio y el modelo AAA.',
@@ -42,6 +47,7 @@ const CLASES = [
   },
   {
     num: '2',
+    inicios: [0, 4, 7, 12, 23, 28, 33, 40, 46, 59, 62, 69, 73, 76, 90],
     videoId: 'LzNzaDxicmQ',
     titulo: 'Controles de seguridad y gestión de cambios',
     resumen: '460 millones de dólares perdidos en 45 minutos y ningún atacante. Cómo clasificar controles (cuatro categorías y seis tipos) y cómo hacer un cambio sin romper nada.',
@@ -54,6 +60,7 @@ const CLASES = [
   },
   {
     num: '3',
+    inicios: [0, 4, 7, 10, 17, 25, 32, 34, 39, 47, 51, 57, 62, 65, 74, 89],
     videoId: 'Yg0KqpVoH7Q',
     titulo: 'Criptografía y certificados (PKI)',
     resumen: 'El candado de tu navegador no significa lo que crees. Cifrado simétrico y asimétrico, hash, sal, firma digital y certificados, casi sin matemáticas.',
@@ -91,13 +98,25 @@ ${tabla(['Clase', 'Tema', 'Dominio', 'Estado'], TEMARIO.map(([n, t, d]) => [n, t
 `,
 }
 
+// Cada capítulo como título y, debajo, todo lo que se dice; el nombre aparece al cambiar quién habla.
+const textoCompleto = (c) => c.capitulos.map((capitulo, i) => {
+  const [tiempo, ...titulo] = capitulo.split(' ')
+  let habla = ''
+  const parrafos = TEXTOS[c.num].slice(c.inicios[i], c.inicios[i + 1]).map(([quien, texto]) => {
+    const nombre = quien === habla ? '' : `<strong>${quien}:</strong> `
+    habla = quien
+    return `<p>${nombre}${texto}</p>`
+  })
+  return `<h2>${titulo.join(' ')} · ${tiempo}</h2>\n${parrafos.join('\n')}`
+}).join('\n')
+
 const videos = CLASES.map((c) => ({
   type: 'video',
   title: `Clase ${c.num}: ${c.titulo}`,
   description: c.resumen,
   videoId: c.videoId,
   horizontalOnly: true,
-  content: `<p>${c.resumen}</p>\n<h2>Capítulos del video</h2>\n<ul>${c.capitulos.map((x) => `<li>${x}</li>`).join('')}</ul>`,
+  content: `<p>${c.resumen}</p>\n<div class="tip">📝 <strong>La clase por escrito:</strong> todo lo que se dice en el video, para leerlo sin audio o para repasar.</div>\n${textoCompleto(c)}`,
   quiz: c.quiz,
 }))
 
@@ -105,6 +124,8 @@ const modules = [intro, ...videos].map((m, i) => ({ id: i, order: i, exercises: 
 
 for (const c of CLASES) {
   assert.match(c.videoId, /^[\w-]{11}$/)
+  assert.equal(c.inicios.length, c.capitulos.length, `capítulos e inicios no cuadran en la clase ${c.num}`)
+  assert.ok(c.inicios.every((n, i) => (i ? n > c.inicios[i - 1] : n === 0) && n < TEXTOS[c.num].length), `inicios mal puestos en la clase ${c.num}`)
   assert.ok(c.quiz.options[c.quiz.correctIndex], `respuesta fuera de rango en la clase ${c.num}`)
   assert.ok(TEMARIO.some(([n]) => n === c.num), `la clase ${c.num} no está en el temario`)
 }

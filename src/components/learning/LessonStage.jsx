@@ -14,8 +14,8 @@ import { useProgressStore } from '../../stores/useProgressStore'
 import { tr } from '../../i18n'
 
 // Vista de una clase (video o texto) estilo Platzi: el video grande a la
-// izquierda y, al lado, todo lo demás en pestañas — sin pasos ni scroll para
-// encontrar la información. En móvil se apila. Se monta con key={módulo.id}.
+// izquierda con la clase por escrito debajo (para quien no puede escuchar y para
+// repasar), y al lado quiz, comentarios y recursos en pestañas. En móvil se apila. Se monta con key={módulo.id}.
 const BUTTON = 'rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:bg-surface-hover'
 
 export default function LessonStage({ module, courseId, courseTitle, progressPct, prevModule, nextModule, onPrev, onNext, onOpenList, extra }) {
@@ -27,7 +27,6 @@ export default function LessonStage({ module, courseId, courseTitle, progressPct
   )
 
   const tabs = [
-    hasVideo && lesson && { id: 'clase', label: tr('Clase', 'Lesson'), body: <div className="space-y-4">{lesson}{extra}</div> },
     module.quiz && {
       id: 'quiz',
       label: quizDone ? 'Quiz ✓' : 'Quiz',
@@ -67,7 +66,8 @@ export default function LessonStage({ module, courseId, courseTitle, progressPct
           </button>
         </div>
 
-        {!hasVideo && extra}
+        {hasVideo && lesson}
+        {extra}
 
         {/* Actividades que necesitan ancho: van debajo, no en el panel lateral. */}
         {module.terminalSim && <GitTerminalSim courseId={courseId} module={module} />}
