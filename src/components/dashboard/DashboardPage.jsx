@@ -61,9 +61,8 @@ function Classroom({ myCourses, isSuggestion, progressByCourse, pendingTasks }) 
   useEffect(() => { fetchClasses() }, [fetchClasses])
 
   const startOfToday = new Date().setHours(0, 0, 0, 0)
-  const nextClass = classes.find(
-    (c) => c.status === 'en_vivo' || (c.status !== 'finalizada' && new Date(c.scheduled_at) >= startOfToday),
-  )
+  // Por fecha, no por estado: una clase vieja que se quedó en "en_vivo" no es la próxima.
+  const nextClass = classes.find((c) => c.status !== 'finalizada' && new Date(c.scheduled_at) >= startOfToday)
   const tasks = [...pendingTasks]
     .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
     .slice(0, 3)
