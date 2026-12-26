@@ -126,6 +126,10 @@ export default defineConfig({
         // public/.htaccess — without those, the browser may not even fetch
         // this new sw.js to begin with.
         cleanupOutdatedCaches: true,
+        // Con injectRegister: false el plugin NO los pone solo: sin esto el
+        // service worker nuevo se queda esperando hasta cerrar todas las pestañas.
+        skipWaiting: true,
+        clientsClaim: true,
         // Runtime caching rules
         runtimeCaching: [
           {
