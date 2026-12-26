@@ -17,6 +17,9 @@ export default function VerticalVideo({ module, className = '' }) {
     )
   }
 
+  // Cursos que solo tienen video horizontal: sin el aviso de "vertical próximamente".
+  if (module.horizontalOnly) return <VideoPlayer videoId={module.videoId} className={`w-full ${className}`} />
+
   return (
     <div className={`flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 ${className}`}>
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-background py-6 text-center text-text-muted">

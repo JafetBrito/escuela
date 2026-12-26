@@ -790,6 +790,17 @@
     "locked": true
   },
   {
+    "id": "course-security-plus",
+    "title": "Security+ desde cero (CompTIA SY0-801)",
+    "description": "Prepárate para la certificación CompTIA Security+ con casos reales, en video, desde cero. Curso independiente de Oliver Academy.",
+    "icon": "🔐",
+    "color": "#10b981",
+    "category": "Ciberseguridad",
+    "subcategory": "Certificaciones",
+    "difficulty": "principiante",
+    "locked": false
+  },
+  {
     "id": "course-ciberseguridad-basica",
     "title": "Ciberseguridad para Todos: Protege tu Vida Digital",
     "description": "El curso de seguridad digital para personas comunes y trabajadores de empresa, presentado por Rúbics Digital Solutions (\"Crear un mundo digital más seguro\"). Contraseñas, 2FA, phishing, malware, VPN, backups y más — con herramientas gratuitas reales y la historia de Emma y Raúl, dos compañeros de trabajo que eligen caminos muy distintos.",
