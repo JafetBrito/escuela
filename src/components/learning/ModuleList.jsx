@@ -19,7 +19,7 @@ export default function ModuleList({ courseId, className = '' }) {
       <p className="mb-2 px-2 text-xs font-semibold uppercase text-text-muted">
         {t('learning.modules')}
       </p>
-      <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto">
+      <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto overflow-x-hidden">
         {courseData.modules.map((mod) => {
           const isActive = mod.id === selectedModuleId
           const isDone = moduleProgress.some(
