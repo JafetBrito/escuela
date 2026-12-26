@@ -34,6 +34,25 @@ const TEMARIO = [
 const CLASES = [
   {
     num: '1',
+    refuerzo: `<h2>Lo esencial</h2>
+<ul>
+<li><strong>Tríada CIA:</strong> confidencialidad (solo lo ve quien debe), integridad (no cambia sin permiso y, si cambia, lo sabes) y disponibilidad (funciona cuando se necesita).</li>
+<li><strong>Su reverso, DAD:</strong> divulgación, alteración y destrucción.</li>
+<li><strong>No repudio:</strong> nadie puede negar lo que hizo. Una cuenta compartida no lo da.</li>
+<li><strong>AAA:</strong> autenticación (demuestra quién eres), autorización (qué puedes hacer) y registro (qué hiciste).</li>
+</ul>
+<h2>Casos para recordar</h2>
+<ul>
+<li>Equifax: copiaron datos, se rompió la confidencialidad.</li>
+<li>SolarWinds y Stuxnet: alteraron, se rompió la integridad.</li>
+<li>WannaCry y CrowdStrike: dejó de funcionar, se rompió la disponibilidad.</li>
+</ul>
+<h2>Trampas del examen</h2>
+<ul>
+<li>Contraseña más PIN no es autenticación multifactor: es el mismo factor dos veces.</li>
+<li>Un hash no es cifrado: no se puede revertir.</li>
+<li>La disponibilidad también se pierde por errores y fallas, no solo por ataques.</li>
+</ul>`,
     inicios: [0, 5, 10, 15, 26, 40, 51, 58, 79, 93],
     videoId: 'IqjVRPuJ70s',
     titulo: 'La tríada CIA con 3 desastres reales',
@@ -47,6 +66,26 @@ const CLASES = [
   },
   {
     num: '2',
+    refuerzo: `<h2>Lo esencial</h2>
+<ul>
+<li><strong>Cuatro categorías (quién lo aplica):</strong> técnico, de gestión, operativo y físico.</li>
+<li><strong>Seis tipos (qué hace):</strong> directivo, disuasivo, preventivo, detectivo, correctivo y compensatorio.</li>
+<li><strong>Defensa en profundidad:</strong> varias capas, por si una falla.</li>
+<li><strong>Gestión de cambios:</strong> dueño, avisos, análisis de impacto, pruebas, plan para regresar, aprobación y horario. Al final, actualizar los documentos.</li>
+</ul>
+<h2>Casos para recordar</h2>
+<ul>
+<li>Knight Capital: actualizaron 7 de 8 servidores y nadie revisó.</li>
+<li>Facebook 2021: un cambio de rutina desconectó sus centros de datos.</li>
+<li>GitLab: borraron el servidor equivocado y la copia diaria no existía.</li>
+<li>CrowdStrike: la actualización llegó a todos a la vez.</li>
+</ul>
+<h2>Trampas del examen</h2>
+<ul>
+<li>Disuadir no es impedir. Detectar no es detener.</li>
+<li>La política es un control de gestión, aunque hable de tecnología.</li>
+<li>Sin plan para regresar, no hay cambio.</li>
+</ul>`,
     inicios: [0, 4, 7, 12, 23, 28, 33, 40, 46, 59, 62, 69, 73, 76, 90],
     videoId: 'LzNzaDxicmQ',
     titulo: 'Controles de seguridad y gestión de cambios',
@@ -60,6 +99,27 @@ const CLASES = [
   },
   {
     num: '3',
+    refuerzo: `<h2>Lo esencial</h2>
+<ul>
+<li><strong>Cifrado simétrico:</strong> una sola llave, rápido (AES).</li>
+<li><strong>Cifrado asimétrico:</strong> llave pública y privada, lento (RSA, curvas elípticas).</li>
+<li><strong>Hash:</strong> huella que no se revierte. Las contraseñas se guardan con sal.</li>
+<li><strong>Firma digital:</strong> integridad, origen y no repudio. No esconde nada.</li>
+<li><strong>Certificado:</strong> una llave pública con alguien (la autoridad certificadora) que responde por ella.</li>
+</ul>
+<h2>Casos para recordar</h2>
+<ul>
+<li>DigiNotar: certificados falsos; se rompió la confianza, no el cifrado.</li>
+<li>Adobe 2013: contraseñas cifradas con la misma llave y sin sal.</li>
+<li>O2 y Ericsson: un certificado vencido dejó sin internet a millones.</li>
+</ul>
+<h2>Trampas del examen</h2>
+<ul>
+<li>Para cifrar, la llave pública del otro. Para firmar, tu llave privada.</li>
+<li>La llave privada nunca va en la solicitud de certificado (CSR).</li>
+<li>Si piden saber en tiempo real si está revocado, es OCSP.</li>
+<li>MD5 y SHA-1 no son la respuesta correcta.</li>
+</ul>`,
     inicios: [0, 4, 7, 10, 17, 25, 32, 34, 39, 47, 51, 57, 62, 65, 74, 89],
     videoId: 'Yg0KqpVoH7Q',
     titulo: 'Criptografía y certificados (PKI)',
@@ -116,7 +176,8 @@ const videos = CLASES.map((c) => ({
   description: c.resumen,
   videoId: c.videoId,
   horizontalOnly: true,
-  content: `<p>${c.resumen}</p>\n<div class="tip">📝 <strong>La clase por escrito:</strong> todo lo que se dice en el video, para leerlo sin audio o para repasar.</div>\n${textoCompleto(c)}`,
+  content: `<p>${c.resumen}</p>\n${c.refuerzo}`,
+  transcript: `<div class="tip">📝 Todo lo que se dice en el video, para leerlo sin audio.</div>\n${textoCompleto(c)}`,
   quiz: c.quiz,
 }))
 
