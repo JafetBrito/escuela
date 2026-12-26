@@ -481,3 +481,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .aurora, .text-shine { animation: none; }
 }
+
+/* Clase en modo cine (LessonStage.jsx): mismos colores que el tema oscuro base,
+   un poco más profundos, sin importar el tema elegido en el resto del sitio. */
+.lesson-theater {
+  --color-background: #0b0f17;
+  --color-surface: #151b26;
+  --color-surface-hover: #212a3a;
+  --color-border: #2a3345;
+  --color-primary: #f97316;
+  --color-primary-hover: #ea580c;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+}

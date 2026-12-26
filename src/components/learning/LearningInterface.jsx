@@ -7,10 +7,8 @@
  * actividad (quiz/terminal/juego), los recursos, los comentarios, el índice
  * de clases y la mascota 3D en una sola vista.
  *
- * El contenido de una clase se muestra EN PASOS horizontales (video → lección
- * → actividad → recursos), no todo apilado en una sola columna larga — se
- * armó así porque, con todo en scroll vertical, la gente veía el video y se
- * iba sin bajar a ver el resto. Ver LessonSteps.jsx.
+ * Las clases de video/texto usan LessonStage.jsx (estilo Platzi): video grande
+ * y, al lado, lección, quiz, comentarios y recursos en pestañas.
  *
  * El índice de clases (antes una columna fija a la derecha, ocupando espacio
  * todo el tiempo) ahora es un panel deslizable — se abre con un botón, no
@@ -29,19 +27,11 @@ import TopBar from './TopBar'
 import ModuleList from './ModuleList'
 import ModuleResources from './ModuleResources'
 import CommentsPanel from './CommentsPanel'
-import VideoPlayer from '../video/VideoPlayer'
-import VerticalVideo from '../video/VerticalVideo'
 import ModuleSlideshow from './ModuleSlideshow'
 import ModuleAudioPlayer from './ModuleAudioPlayer'
 import ModuleEmbed from './ModuleEmbed'
-import TextLesson from './TextLesson'
 import ModuleQuiz from './ModuleQuiz'
-import GitTerminalSim from './GitTerminalSim'
-import ApiTrackSelector from './ApiTrackSelector'
-import TrackContent from './TrackContent'
-import PhishingGame from './PhishingGame'
-import HanziPractice from './HanziPractice'
-import LessonSteps from './LessonSteps'
+import LessonStage from './LessonStage'
 import LessonReflectionBox from './LessonReflectionBox'
 import MascotCompanion from '../mascot/MascotCompanion'
 import WelcomeModal from '../onboarding/WelcomeModal'
@@ -96,6 +86,7 @@ export default function LearningInterface() {
   const moduleProgress = useProgressStore((s) => s.progress[courseId]?.moduleProgress ?? EMPTY_ARRAY)
   const isModuleUnlocked = useProgressStore((s) => s.isModuleUnlocked)
   const startNewChat = useChatStore((s) => s.startNewChat)
+  const ageProfile = useAuthStore((s) => s.profile?.age_profile)
 
   // --- 3. REFERENCIAS Y ESTADO LOCAL ---
   const prevModuleIdRef = useRef(null)
@@ -164,94 +155,20 @@ export default function LearningInterface() {
     else navigate(`/learn/${courseId}`)
   }
 
-  // --- 9. PASOS DE LA CLASE (video → lección → actividad → recursos) ---
-  // Solo se arma para módulos "normales" (video/texto) — vr/slideshow/audio/
-  // embed son piezas autocontenidas, no tiene sentido meterlas en pasos.
-  // Módulos sin `type` (cursos viejos como course-001) deben caer aquí también
-  // — antes había un catch-all que los trataba como video/texto por defecto;
-  // se perdió al agregar el gating explícito y sus videos dejaron de mostrarse.
-  const isSteppable = !currentModule.type || currentModule.type === 'text' || currentModule.type === 'video'
-  const hasVideo = Boolean(currentModule.videoId || currentModule.videoSrc)
-  const hasActivity = Boolean(
-    currentModule.quiz || currentModule.terminalSim || currentModule.trackSelector ||
-    currentModule.trackContent || currentModule.phishingGame || currentModule.hanziPractice,
-  )
-
-  const steps = []
-  if (isSteppable) {
-    if (hasVideo) {
-      steps.push({
-        id: 'video', label: 'Video', icon: '🎬',
-        render: () => (
-          <>
-            {/* Espacio fijo: antes el reproductor crecía o encogía con el
-                ancho de la ventana/zoom sin ningún límite — ahora vive en un
-                marco de tamaño definido (máx. 48rem, 16:9), centrado, en vez
-                de estirarse a lo que sea que mida la columna. */}
-            <div className="mx-auto hidden w-full max-w-3xl md:block">
-              <VideoPlayer src={currentModule.videoSrc} videoId={currentModule.videoId} className="w-full" />
-            </div>
-            <div className="md:hidden">
-              <VerticalVideo module={currentModule} />
-            </div>
-          </>
-        ),
-      })
-    }
-    if (currentModule.content) {
-      steps.push({
-        id: 'leccion', label: 'Lección', icon: '📖',
-        render: () => (
-          <TextLesson
-            content={currentModule.content}
-            courseId={courseId}
-            moduleId={currentModule.id}
-            moduleTitle={currentModule.title}
-            className="w-full"
-          />
-        ),
-      })
-    }
-    if (hasActivity) {
-      steps.push({
-        id: 'actividad', label: 'Actividad', icon: '🧩',
-        render: () => (
-          <div className="flex flex-col gap-4">
-            {currentModule.quiz && (
-              <div className="rounded-2xl border border-border bg-surface p-4">
-                <p className="mb-3 text-xs font-black uppercase tracking-widest text-text-muted">🧩 Quiz de esta clase</p>
-                <ModuleQuiz courseId={courseId} module={currentModule} />
-              </div>
-            )}
-            {currentModule.terminalSim && <GitTerminalSim courseId={courseId} module={currentModule} />}
-            {currentModule.trackSelector && <ApiTrackSelector courseId={courseId} module={currentModule} />}
-            {currentModule.trackContent && <TrackContent courseId={courseId} module={currentModule} />}
-            {currentModule.phishingGame && <PhishingGame courseId={courseId} module={currentModule} />}
-            {currentModule.hanziPractice && <HanziPractice courseId={courseId} module={currentModule} />}
-          </div>
-        ),
-      })
-    }
-    steps.push({
-      id: 'extra', label: 'Recursos', icon: '📚',
-      render: () => (
-        <div className="flex flex-col gap-4">
-          <ModuleResources module={currentModule} className="min-h-[120px]" />
-          <CommentsPanel courseId={courseId} moduleId={currentModule.id} />
-        </div>
-      ),
-    })
-  }
+  // --- 9. CLASES DE VIDEO/TEXTO ---
+  // vr/slideshow/audio/embed son piezas autocontenidas y siguen en una columna.
+  // Módulos sin `type` (cursos viejos como course-001) son de video/texto.
+  const isStage = !currentModule.type || currentModule.type === 'text' || currentModule.type === 'video'
+  // Modo cine (oscuro) en la clase, salvo perfiles de edad con tema forzado.
+  const theater = isStage && !['kids', 'seniors'].includes(ageProfile)
 
   // --- 10. RENDERIZADO DEL LAYOUT ---
   return (
-    <div className="flex min-h-screen flex-col bg-background text-text">
+    <div className={`flex min-h-screen flex-col bg-background text-text ${theater ? 'lesson-theater' : ''}`}>
         <AppTopBar variant="course" backTo={`/learn/${courseId}`} backLabel={lang === 'es' ? '🗺️ Mapa del curso' : '🗺️ Course map'} />
-        <TopBar
-          courseTitle={courseData.title}
-          moduleTitle={currentModule.title}
-          progressPct={progressPct}
-        />
+        {!isStage && (
+          <TopBar courseTitle={courseData.title} moduleTitle={currentModule.title} progressPct={progressPct} />
+        )}
 
         {!hasAccessToCourse(courseId) && (
           <Link
@@ -262,9 +179,31 @@ export default function LearningInterface() {
           </Link>
         )}
 
+        {isStage ? (
+          <div className="flex-1 pb-24 lg:pb-0">
+            <LessonStage
+              key={currentModule.id}
+              module={currentModule}
+              courseId={courseId}
+              courseTitle={courseData.title}
+              progressPct={progressPct}
+              prevModule={prevModule}
+              nextModule={nextModule}
+              onPrev={() => navigate(`/learn/${courseId}/clase/${prevModule.id}`)}
+              onNext={goNext}
+              onOpenList={() => setModuleListOpen(true)}
+              extra={
+                <LessonReflectionBox
+                  courseId={courseId}
+                  moduleId={currentModule.id}
+                  teacherId={courseData.teacher_id}
+                  teacherName={courseData.teacher?.display_name}
+                />
+              }
+            />
+          </div>
+        ) : (
         <div className="relative flex-1 p-4 pb-24">
-          {/* Botón para abrir el panel de clases — reemplaza la columna fija
-              de siempre; el contenido ahora usa todo el ancho disponible. */}
           <div className="mx-auto mb-3 flex max-w-3xl items-center justify-between gap-2">
             {prevModule ? (
               <button
@@ -284,27 +223,7 @@ export default function LearningInterface() {
             </button>
           </div>
 
-          {/* COLUMNA DE CONTENIDO — centrada, ancho máximo definido (mismo
-              criterio que el video: un marco consistente, no "lo que sea que
-              mida la pantalla"). min-w-0 sigue evitando que un <pre>/tabla
-              ancha infle el ancho en móvil. */}
           <div className="mx-auto flex min-w-0 max-w-3xl flex-col gap-4">
-            {isSteppable ? (
-              <LessonSteps
-                key={currentModule.id}
-                steps={steps}
-                onFinish={goNext}
-                onFinishLabel={nextModule ? `Siguiente clase: ${nextModule.title} →` : '🗺️ Volver al mapa'}
-                finishExtra={
-                  <LessonReflectionBox
-                    courseId={courseId}
-                    moduleId={currentModule.id}
-                    teacherId={courseData.teacher_id}
-                    teacherName={courseData.teacher?.display_name}
-                  />
-                }
-              />
-            ) : (
               <div key={currentModule.id} className="module-enter flex flex-col gap-4">
                 {currentModule.type === 'vr' ? (
                   <VrModuleLauncher module={currentModule} />
@@ -342,9 +261,9 @@ export default function LearningInterface() {
                   </button>
                 </div>
               </div>
-            )}
           </div>
         </div>
+        )}
 
         {/* Panel deslizable del índice de clases — overlay, no empuja el
             contenido. Fondo oscuro capturando clics para cerrar. */}
