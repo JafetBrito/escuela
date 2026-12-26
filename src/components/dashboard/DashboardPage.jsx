@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import AppTopBar from '../shared/AppTopBar'
 import MascotCompanion from '../mascot/MascotCompanion'
 import PageVideoModal from '../shared/PageVideoModal'
 import PatchNotesModal from '../shared/PatchNotesModal'
+import LiveStreamBanner from '../shared/LiveStreamBanner'
+import ThemedWeekCard from './ThemedWeekCard'
 import courses from '../../data/courses.json'
 import { COURSES_DATA, hasCourseData, getAllCourses } from '../../data/courseRegistry'
+import { localizeCourseCatalog } from '../../data/courseCatalogTranslations'
+import { localizeCategoryName } from '../../data/categoryTranslations'
 import { useProgressStore } from '../../stores/useProgressStore'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useLevelStore, levelProgress } from '../../stores/useLevelStore'
@@ -15,62 +19,13 @@ import { useCourseContentStore } from '../../stores/useCourseContentStore'
 import { useMascotStore } from '../../stores/useMascotStore'
 import { MASCOTS } from '../../data/mascotRegistry'
 import { useTasksStore } from '../../stores/useTasksStore'
-import { PATCH_NOTES, LATEST_VERSION } from '../../data/patchNotesRegistry'
+import { useLiveClassStore } from '../../stores/useLiveClassStore'
+import { useAnnouncementsStore } from '../../stores/useAnnouncementsStore'
+import { PATCH_NOTES } from '../../data/patchNotesRegistry'
 import { BUILD_INFO, RECENT_COMMITS } from '../../data/buildInfo'
 import { useI18n } from '../../i18n'
 import { buildRegions } from '../../utils/regions'
-import ProfileSummaryCard from './ProfileSummaryCard'
-import TrajectorySummaryCard from './TrajectorySummaryCard'
-import BadgesSummaryCard from './BadgesSummaryCard'
-import UpcomingDeadlinesCard from './UpcomingDeadlinesCard'
-import ThemedWeekCard from './ThemedWeekCard'
-import LiveStreamBanner from '../shared/LiveStreamBanner'
-import MiniCalendarCard from './MiniCalendarCard'
-import CoursesDonutCard from './CoursesDonutCard'
-import CategoryActivityBarCard from './CategoryActivityBarCard'
-import LevelGaugeCard from './LevelGaugeCard'
-import HeroBanner from './HeroBanner'
-import CourseHighlightRow from './CourseHighlightRow'
-
-// ── Mapa: fila de "regiones" (src/utils/regions.js) con una línea punteada de fondo, estilo mapa
-// de aventura. Cada nodo lleva a la página real de esa academia/categoría.
-function WorldMapSection({ regions }) {
-  const { t } = useI18n()
-  return (
-    <section>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-extrabold text-text">🗺️ {t('dashboard.worldMap')}</h2>
-        <Link to="/academias" className="text-xs text-primary hover:underline">{t('dashboard.seeAllF')}</Link>
-      </div>
-      <div className="relative">
-        <div className="pointer-events-none absolute inset-x-1 top-8 -z-10 h-px border-t-2 border-dashed border-border" />
-        <div className="flex gap-4 overflow-x-auto px-1 pb-2">
-          {regions.map((r) => (
-            <Link
-              key={r.key}
-              to={r.to}
-              className="group flex w-24 shrink-0 flex-col items-center gap-1.5 text-center"
-            >
-              <span
-                className={`flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br ${r.gradient} text-2xl shadow-md ring-2 transition-transform group-hover:-translate-y-1 ${
-                  r.state === 'current' ? 'ring-primary' : 'ring-background'
-                }`}
-              >
-                {r.icon}
-              </span>
-              <span className="text-[11px] font-bold leading-tight text-text line-clamp-2">{r.title}</span>
-              <span className="text-[10px] text-text-muted">
-                {r.state === 'current'
-                  ? t('dashboard.quest.regionInProgress')
-                  : r.completed > 0 ? `${r.completed}/${r.total} ✓` : t('dashboard.quest.regionCourses', { count: r.total })}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
+import { dueInfo } from '../../utils/taskDue'
 
 // Course card (compact) — usado también por MainCategoryPage.jsx y
 // SchoolPage.jsx vía `import { CourseCard } from './DashboardPage'`. Vive en
@@ -78,136 +33,243 @@ function WorldMapSection({ regions }) {
 // funcionando sin tocar esos dos archivos.
 export { default as CourseCard } from './CourseCard'
 
-// ── Tab: Inicio ───────────────────────────────────────────────────────────────
-// Más completo que la ronda anterior (pedido explícito, con referencia de un
-// campus virtual universitario), pero sin duplicar /progreso: las tarjetas
-// de la columna secundaria son RESÚMENES (números + link a la página
-// completa), nunca las secciones enteras de /progreso, /logros o
-// /mis-tareas. Tampoco se agregó una barra lateral de navegación — se
-// decidió explícitamente mantener el menú superior tal cual, esta columna
-// vive dentro del contenido normal de la página, no es una sidebar fija.
-// Historial de rondas anteriores en project_dashboard_hero_redesign
-// (memoria) — la 3ª ronda lo redujo a casi nada por duplicar /progreso; este
-// cambio no revierte esa decisión, agrega resúmenes que antes no existían.
-function InicioTab({ profile, license, progressByCourse, profileSummary, trajectory, badges, pendingTasks, coursesTotal }) {
+// ============================================================================
+// Panel del alumno organizado como una escuela: un saludo con un solo botón y
+// cuatro pestañas (Mi salón, Materias, Boleta, Tablón). Regla de la casa: cada
+// dato aparece UNA sola vez; el detalle vive en su propia página.
+// ============================================================================
+const TABS = ['salon', 'materias', 'boleta', 'tablon']
+
+const CARD = 'rounded-2xl border border-border bg-surface'
+const ROW = 'flex items-center gap-4 px-5 py-4'
+const ROW_LINK = `${ROW} transition-colors hover:bg-surface-hover`
+
+function SectionTitle({ children, to, linkText }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h2 className="text-base font-bold text-text">{children}</h2>
+      {to && <Link to={to} className="text-sm text-primary hover:underline">{linkText}</Link>}
+    </div>
+  )
+}
+
+// ── Mi salón: mis clases + mi agenda ────────────────────────────────────────
+function Classroom({ myCourses, isSuggestion, progressByCourse, pendingTasks }) {
   const { t, lang } = useI18n()
-  const [patchNotesOpen, setPatchNotesOpen] = useState(false)
-  const latest = PATCH_NOTES[0]
+  const classes = useLiveClassStore((s) => s.classes)
+  const fetchClasses = useLiveClassStore((s) => s.fetchClasses)
+  useEffect(() => { fetchClasses() }, [fetchClasses])
 
-  const inProgress = useMemo(() => courses.filter((c) => {
-    const p = progressByCourse(c.id)
-    return p !== null && p > 0 && p < 100
-  }), [progressByCourse])
-
-  const highlightCourses = (inProgress.length > 0 ? inProgress : courses.filter((c) => !c.locked)).slice(0, 8)
-  const ctaCourseId = inProgress[0]?.id ?? null
-  const regions = useMemo(() => buildRegions(courses, progressByCourse, lang), [progressByCourse, lang])
-  const displayName = profile?.display_name ?? t('dashboard.defaultStudent')
-  const vrAllowed = !['kids', 'seniors'].includes(profile?.age_profile)
+  const startOfToday = new Date().setHours(0, 0, 0, 0)
+  const nextClass = classes.find(
+    (c) => c.status === 'en_vivo' || (c.status !== 'finalizada' && new Date(c.scheduled_at) >= startOfToday),
+  )
+  const tasks = [...pendingTasks]
+    .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
+    .slice(0, 3)
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      {patchNotesOpen && <PatchNotesModal open force onClose={() => setPatchNotesOpen(false)} />}
+    <div className="space-y-8">
+      <section>
+        <SectionTitle to="/academias" linkText={t('dashboard.seeAllF')}>
+          {t(isSuggestion ? 'dashboard.classroom.toStart' : 'dashboard.classroom.myClasses')}
+        </SectionTitle>
+        <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+          {myCourses.map((raw) => {
+            const course = localizeCourseCatalog(raw, lang)
+            const pct = progressByCourse(course.id) ?? 0
+            return (
+              <li key={course.id}>
+                <Link to={`/learn/${course.id}`} className={ROW_LINK}>
+                  <span aria-hidden="true" className="text-2xl">{course.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-sm font-bold text-text">{course.title}</span>
+                    <span className="block text-xs text-text-muted">{localizeCategoryName(course.category, lang)}</span>
+                    {!isSuggestion && (
+                      <span className="mt-2 block h-1.5 max-w-xs overflow-hidden rounded-full bg-surface-hover">
+                        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold text-primary">
+                    {t(isSuggestion ? 'dashboard.empezar' : 'dashboard.continuar')}
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
-      <LiveStreamBanner />
+      <section>
+        <SectionTitle to="/mis-tareas" linkText={t('dashboard.classroom.allTasks')}>
+          {t('dashboard.classroom.agenda')}
+        </SectionTitle>
+        <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+          {tasks.length === 0 && <li className={`${ROW} text-sm text-text-muted`}>{t('dashboard.summary.noPendingTasks')}</li>}
+          {tasks.map((task) => {
+            const due = dueInfo(task.due_date, task.status, t)
+            return (
+              <li key={task.id}>
+                <Link to="/mis-tareas" className={ROW_LINK}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-text">{task.title}</span>
+                    {due && <span className="block text-xs text-text-muted">{due.text}</span>}
+                  </span>
+                  <span className="shrink-0 text-sm text-text-muted">→</span>
+                </Link>
+              </li>
+            )
+          })}
+          <li>
+            <Link to="/horario" className={ROW_LINK}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-text">
+                  {nextClass ? nextClass.title : t('dashboard.classroom.noClasses')}
+                </span>
+                <span className="block text-xs text-text-muted">
+                  {nextClass
+                    ? new Date(nextClass.scheduled_at).toLocaleString(t('taskDue.dateLocale'), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+                    : new Date().toLocaleDateString(t('taskDue.dateLocale'), { weekday: 'long', day: 'numeric', month: 'long' })}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm text-primary">{t('dashboard.classroom.calendar')}</span>
+            </Link>
+          </li>
+        </ul>
+      </section>
+    </div>
+  )
+}
 
-      <HeroBanner
-        displayName={displayName}
-        mascotEmoji={profileSummary.mascotEmoji}
-        isAdmin={license?.role === 'admin'}
-        ctaCourseId={ctaCourseId}
-      />
+// ── Materias: las escuelas ──────────────────────────────────────────────────
+function Subjects({ regions }) {
+  const { t } = useI18n()
+  return (
+    <section>
+      <SectionTitle to="/academias" linkText={t('dashboard.seeAllF')}>{t('dashboard.classroom.schools')}</SectionTitle>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {regions.map((r) => (
+          <li key={r.key}>
+            <Link to={r.to} className={`${CARD} ${ROW_LINK} h-full`}>
+              <span aria-hidden="true" className="text-2xl">{r.icon}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold leading-snug text-text">{r.title}</span>
+                <span className="block text-xs text-text-muted">
+                  {r.state === 'current'
+                    ? t('dashboard.quest.regionInProgress')
+                    : r.completed > 0 ? `${r.completed}/${r.total} ✓` : t('dashboard.quest.regionCourses', { count: r.total })}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
-      <CourseHighlightRow courseList={highlightCourses} progressByCourse={progressByCourse} />
+// ── Boleta: todo el avance, una sola vez ────────────────────────────────────
+function ReportCard({ student, level, completed, inProgress, available, badges, total }) {
+  const { t } = useI18n()
+  const license = { full: t('dashboard.summary.licenseFull'), single: t('dashboard.summary.licenseSingle') }[student.licenseType]
+  const rows = [
+    ['dashboard.classroom.finished', t('dashboard.classroom.ofAvailable', { done: completed, total: available }), '/progreso'],
+    ['dashboard.classroom.inProgress', inProgress, '/progreso'],
+    ['dashboard.level', level.isMaxLevel
+      ? `${level.level} · ${t('dashboard.summary.maxLevelReached')}`
+      : `${level.level} · ${t('dashboard.summary.xpToLevelUp', { xp: level.xpForNextLevel - level.xpIntoLevel })}`, '/progreso'],
+    ['dashboard.classroom.badges', `${badges} / ${total}`, '/logros'],
+    ['dashboard.classroom.bySchool', t('dashboard.classroom.detail'), '/progreso'],
+  ]
+  return (
+    <section>
+      <SectionTitle>{t('dashboard.classroom.report')}</SectionTitle>
+      <div className={`${CARD} divide-y divide-border overflow-hidden`}>
+        <div className={ROW}>
+          <span aria-hidden="true" className="text-3xl">{student.mascotEmoji}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-text">{student.name}</span>
+            <span className="block text-xs text-text-muted">
+              {t(student.role === 'admin' ? 'dashboard.summary.roleAdmin' : 'dashboard.summary.roleStudent')}
+              {license ? ` · ${license}` : ''}
+            </span>
+          </span>
+        </div>
+        {rows.map(([label, value, to]) => (
+          <Link key={label} to={to} className={ROW_LINK}>
+            <span className="flex-1 text-sm font-semibold text-text">{t(label)}</span>
+            <span className="text-right text-sm text-text-muted">{value}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
 
-      {/* Mapa del mundo — pedido explícito del usuario: subirlo
-          arriba del todo, se perdían hasta abajo de la página y no se
-          notaban. */}
-      <WorldMapSection regions={regions} />
+// ── Tablón: semana temática, anuncios y novedades ───────────────────────────
+function NoticeBoard({ vrAllowed }) {
+  const { t } = useI18n()
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const announcements = useAnnouncementsStore((s) => s.announcements).filter((a) => !a.synthetic)
+  const fetchAnnouncements = useAnnouncementsStore((s) => s.fetch)
+  useEffect(() => { fetchAnnouncements() }, [fetchAnnouncements])
 
+  // Sin git (algún checkout raro) caen las notas de versión curadas.
+  const changes = RECENT_COMMITS.length > 0
+    ? RECENT_COMMITS.slice(0, 5).map((c) => ({ meta: c.date, text: c.message }))
+    : PATCH_NOTES[0].changes.slice(0, 4).map((c) => ({ meta: c.icon, text: c.text }))
+
+  return (
+    <div className="space-y-8">
+      {historyOpen && <PatchNotesModal open force onClose={() => setHistoryOpen(false)} />}
       <ThemedWeekCard />
 
-      {/* Fila de estadísticas grandes — calco de la referencia (donut / barras / gauge) */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <CoursesDonutCard {...trajectory} totalCount={coursesTotal} />
-        <CategoryActivityBarCard regions={regions} />
-        <LevelGaugeCard {...profileSummary} />
-      </div>
+      {announcements.length > 0 && (
+        <section>
+          <SectionTitle to="/anuncios" linkText={t('dashboard.seeAnnouncements')}>{t('dashboard.announcements')}</SectionTitle>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {announcements.slice(0, 5).map((a, i) => (
+              <li key={a.id ?? i}>
+                <Link to="/anuncios" className={ROW_LINK}>
+                  <span aria-hidden="true">{a.icon ?? '📌'}</span>
+                  <span className="min-w-0 flex-1 text-sm text-text">{a.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      {/* Fila de desglose — calco de la referencia (lista de barras / lista con
-          flechas / calendario) */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <TrajectorySummaryCard {...trajectory} totalCount={coursesTotal} />
-        <UpcomingDeadlinesCard pendingTasks={pendingTasks} />
-        <MiniCalendarCard />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <ProfileSummaryCard {...profileSummary} />
-        <BadgesSummaryCard {...badges} />
-      </div>
-
-      {/* Tablón de cambios — se llena solo con los commits de git (buildInfo.js).
-          Sin git (algún checkout raro) cae al patch note curado como respaldo.
-          Al final de la página a propósito — pedido explícito del usuario. */}
-      <div className="rounded-2xl overflow-hidden border border-white/[0.07]"
-        style={{ background: 'linear-gradient(135deg,#0f0f1a,#1a1030)' }}>
-        <div className="flex items-center justify-between px-4 py-3"
-          style={{ background:'linear-gradient(90deg,rgba(124,58,237,0.22),rgba(59,130,246,0.12))', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">🚀</span>
-            <span className="rounded px-1.5 py-0.5 text-[10px] font-black uppercase tracking-widest mr-1"
-              style={{ background:'#22c55e22', color:'#22c55e', border:'1px solid #22c55e33' }}>
-              {t('dashboard.changesTag')}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-bold text-white">
-              {RECENT_COMMITS.length > 0
-                ? `Versión #${BUILD_INFO.number} · ${BUILD_INFO.message}`
-                : latest.title}
-            </span>
-          </div>
-          <button type="button" onClick={() => setPatchNotesOpen(true)}
-            className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60 transition-colors hover:bg-white/10 hover:text-white">
-            📋 {t('dashboard.history')}
+      <section>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="text-base font-bold text-text">
+            {t('dashboard.classroom.news')}
+            {RECENT_COMMITS.length > 0 && <span className="ml-2 text-xs font-normal text-text-muted">#{BUILD_INFO.number}</span>}
+          </h2>
+          <button type="button" onClick={() => setHistoryOpen(true)} className="text-sm text-primary hover:underline">
+            {t('dashboard.history')}
           </button>
         </div>
-        <ul className="grid gap-1.5 p-3 sm:grid-cols-2">
-          {RECENT_COMMITS.length > 0
-            ? RECENT_COMMITS.slice(0, 6).map((c, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs text-white/60"
-                  style={{ background:'rgba(255,255,255,0.03)' }}>
-                  <span className="shrink-0 font-mono text-[10px] text-white/30">{c.date}</span>
-                  <span className="leading-snug">{c.message}</span>
-                </li>
-              ))
-            : latest.changes.slice(0, 4).map((c, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs text-white/60"
-                  style={{ background:'rgba(255,255,255,0.03)' }}>
-                  <span className="shrink-0">{c.icon}</span>
-                  <span className="leading-snug">{c.text}</span>
-                </li>
-              ))}
+        <ul className={`${CARD} divide-y divide-border`}>
+          {changes.map((c, i) => (
+            <li key={i} className="flex gap-3 px-5 py-3 text-xs">
+              <span className="shrink-0 font-mono text-text-muted">{c.meta}</span>
+              <span className="min-w-0 text-text">{c.text}</span>
+            </li>
+          ))}
         </ul>
-        <div className="flex items-center justify-between px-4 pb-3">
-          <span className="text-[10px] text-white/20">
-            {RECENT_COMMITS.length > 0
-              ? `#${BUILD_INFO.number}${BUILD_INFO.hash ? ` · ${BUILD_INFO.hash}` : ''}`
-              : `v${LATEST_VERSION}`}
-          </span>
-          {vrAllowed && (
-            <Link to="/vr" className="rounded-lg bg-primary/20 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/30">
-              {t('dashboard.goVR')}
-            </Link>
-          )}
-        </div>
-      </div>
+        {vrAllowed && <Link to="/vr" className="mt-4 inline-block text-sm font-semibold text-primary hover:underline">{t('dashboard.goVR')}</Link>}
+      </section>
     </div>
   )
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const [params, setParams] = useSearchParams()
+  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : TABS[0]
   const progress = useProgressStore((s) => s.progress)
   const license  = useAuthStore((s) => s.license)
   const profile  = useAuthStore((s) => s.profile)
@@ -228,53 +290,96 @@ export default function DashboardPage() {
   }
 
   const completedCount = courses.filter((c) => progressByCourse(c.id) === 100).length
-  const inProgressCount = courses.filter((c) => {
+  const inProgress = courses.filter((c) => {
     const p = progressByCourse(c.id)
     return p !== null && p > 0 && p < 100
-  }).length
+  })
+  const available = courses.filter((c) => !c.locked)
 
   // Recalcula al terminar de cargar el store de cursos — mismo fix que ya
   // aplica AchievementsPanel.jsx: sin esto, si este efecto corre antes de
   // que Supabase responda, las medallas de curso quedan fuera para siempre.
   const allAchievements = useMemo(() => getAllAchievements(getAllCourses()), [coursesLoaded])
 
-  const { level, xpIntoLevel, xpForNextLevel, isMaxLevel } = levelProgress(xp)
-  const mascotEmoji = MASCOTS.find((m) => m.id === selectedMascotId)?.icon ?? '👤'
-  const pendingTasks = tasks.filter((t) => t.status === 'pendiente')
-
-  const profileSummary = {
-    displayName: profile?.display_name ?? t('dashboard.defaultStudent'),
-    role: license?.role,
-    mascotEmoji,
-    level,
-    xpIntoLevel,
-    xpForNextLevel,
-    isMaxLevel,
-    licenseType: license?.type,
-  }
-  const trajectory = { completedCount, inProgressCount }
-  const badges = { unlockedCount: unlocked.length, total: allAchievements.length }
-  // "Disponibles" (no bloqueados), no el catálogo entero — evita el mismo
-  // "total fijo inventado" que TrajectorySummaryCard ya decidió no mostrar.
-  const coursesTotal = courses.filter((c) => !c.locked).length
+  const level = levelProgress(xp)
+  const pendingTasks = tasks.filter((task) => task.status === 'pendiente')
+  const name = profile?.display_name ?? t('dashboard.defaultStudent')
+  const current = inProgress[0]
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-text">
       <PageVideoModal pageKey="dashboard" />
 
-      <AppTopBar />
+      {/* Los anuncios de la franja animada viven aquí en la pestaña Tablón. */}
+      <AppTopBar hideMarquee />
 
-      <main className="flex-1">
-        <InicioTab
-          profile={profile}
-          license={license}
-          progressByCourse={progressByCourse}
-          profileSummary={profileSummary}
-          trajectory={trajectory}
-          badges={badges}
-          pendingTasks={pendingTasks}
-          coursesTotal={coursesTotal}
-        />
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+        <header className={`${CARD} flex flex-wrap items-center gap-4 p-6`}>
+          <span aria-hidden="true" className="text-4xl">🏫</span>
+          <div className="min-w-0 flex-1 basis-52">
+            <h1 className="text-xl font-bold text-text">{t('dashboard.greeting', { name })}</h1>
+            <p className="mt-1 text-sm text-text-muted">
+              {t('dashboard.classroom.summary', { level: level.level, classes: inProgress.length, tasks: pendingTasks.length })}
+            </p>
+          </div>
+          <Link
+            to={current ? `/learn/${current.id}` : '/academias'}
+            className="w-full rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold sm:w-auto text-background transition hover:opacity-90"
+          >
+            {t(current ? 'dashboard.classroom.enter' : 'dashboard.hero.ctaExplore')}
+          </Link>
+        </header>
+
+        <div className="mt-3">
+          <LiveStreamBanner />
+        </div>
+
+        <div role="tablist" className="mt-6 flex gap-3 overflow-x-auto sm:gap-6 overflow-y-hidden border-b border-border">
+          {TABS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setParams(key === TABS[0] ? {} : { tab: key }, { replace: true })}
+              className={`-mb-px shrink-0 border-b-2 pb-3 text-[13px] transition-colors sm:text-sm ${
+                tab === key ? 'border-primary font-bold text-text' : 'border-transparent text-text-muted hover:text-text'
+              }`}
+            >
+              {t(`dashboard.classroom.tab.${key}`)}
+            </button>
+          ))}
+        </div>
+
+        <div role="tabpanel" className="py-8">
+          {tab === 'salon' && (
+            <Classroom
+              myCourses={inProgress.length > 0 ? inProgress : available.slice(0, 3)}
+              isSuggestion={inProgress.length === 0}
+              progressByCourse={progressByCourse}
+              pendingTasks={pendingTasks}
+            />
+          )}
+          {tab === 'materias' && <Subjects regions={buildRegions(courses, progressByCourse, lang)} />}
+          {tab === 'boleta' && (
+            <ReportCard
+              student={{
+                name,
+                role: license?.role,
+                licenseType: license?.type,
+                mascotEmoji: MASCOTS.find((m) => m.id === selectedMascotId)?.icon ?? '👤',
+              }}
+              level={level}
+              completed={completedCount}
+              inProgress={inProgress.length}
+              // "Disponibles" (no bloqueados), no el catálogo entero.
+              available={available.length}
+              badges={unlocked.length}
+              total={allAchievements.length}
+            />
+          )}
+          {tab === 'tablon' && <NoticeBoard vrAllowed={!['kids', 'seniors'].includes(profile?.age_profile)} />}
+        </div>
       </main>
 
       <MascotCompanion />

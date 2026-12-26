@@ -144,7 +144,7 @@ function MailboxIconLink({ pathname }) {
 // variant="course" -> inside a course/VR/game: just a back link — `backTo`/
 //   `backLabel` lo dejan apuntar a otro lado (ej. LearningInterface.jsx lo
 //   manda al mapa del curso en vez del Dashboard) sin duplicar este header.
-export default function AppTopBar({ variant = 'full', backTo = '/dashboard', backLabel }) {
+export default function AppTopBar({ variant = 'full', backTo = '/dashboard', backLabel, hideMarquee = false }) {
   const location = useLocation()
   const navigate = useNavigate()
   const session = useAuthStore((s) => s.session)
@@ -590,7 +590,7 @@ export default function AppTopBar({ variant = 'full', backTo = '/dashboard', bac
         </nav>
       )}
     </header>
-    {profile?.age_profile !== 'seniors' && <CampusMarquee />}
+    {!hideMarquee && profile?.age_profile !== 'seniors' && <CampusMarquee />}
     </>
   )
 }
