@@ -208,13 +208,6 @@ body {
 }
 
 /* Barrido de radar del hero de la Academia de Ciberseguridad. */
-@keyframes radar-sweep {
-  0%   { top: 0%; opacity: 0; }
-  10%  { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { top: 100%; opacity: 0; }
-}
-
 @keyframes marquee-scroll {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }
@@ -482,6 +475,19 @@ body {
 .text-shine { background-size: 200% auto; animation: shine 6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .aurora, .text-shine { animation: none; }
+}
+
+/* Escuela de Ciberseguridad: azul marino y verde, al estilo TryHackMe. */
+.cyber-school {
+  color-scheme: dark;
+  --color-background: #111927;
+  --color-surface: #1a2332;
+  --color-surface-hover: #253146;
+  --color-border: #2c3a52;
+  --color-primary: #9fef00;
+  --color-primary-hover: #86c900;
+  --color-text: #f1f5f9;
+  --color-text-muted: #9aaac2;
 }
 
 /* Clase en modo cine (LessonStage.jsx): mismos colores que el tema oscuro base,

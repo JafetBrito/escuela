@@ -11,7 +11,7 @@ import AppTopBar from '../shared/AppTopBar'
 import NpcChatPanel from '../shared/NpcChatPanel'
 import SchoolTeacherViewport from '../mascot/SchoolTeacherViewport'
 import { CourseCard } from './DashboardPage'
-import CyberSecurityHero from './CyberSecurityHero'
+import CyberSchool from './CyberSchool'
 
 // Página dedicada por escuela (/escuela/:slug) — reemplaza la lista plana que
 // vivía dentro de EscuelasTab. La mitad izquierda agrupa los cursos de la
@@ -29,6 +29,7 @@ export default function SchoolPage() {
   const hasAccessToCourse = useAuthStore((s) => s.hasAccessToCourse)
   const progress = useProgressStore((s) => s.progress)
   const { t, lang } = useI18n()
+  const ageProfile = useAuthStore((s) => s.profile?.age_profile)
 
   const category = getCategoryBySlug(slug)
   const meta = CATEGORY_META[category] ?? CATEGORY_META.Otros
@@ -46,6 +47,9 @@ export default function SchoolPage() {
   }, [category])
 
   const categoryName = localizeCategoryName(category, lang)
+  // Ciberseguridad tiene su propia portada, en oscuro (menos en los perfiles de edad, que fijan su tema).
+  const cyber = category === 'Ciberseguridad'
+  const theme = cyber && !['kids', 'seniors'].includes(ageProfile) ? 'cyber-school' : ''
 
   const progressByCourse = (courseId) => {
     if (!hasCourseData(courseId)) return null
@@ -80,14 +84,19 @@ export default function SchoolPage() {
     // overflow-y-auto en cada mitad) solo aplica desde lg hacia arriba, porque
     // en pantallas chicas eso encogía la lista de cursos a menos de la mitad
     // de la pantalla con su propio scroll interno diminuto.
-    <div className="flex min-h-screen flex-col bg-background text-text lg:h-screen">
+    <div className={`${theme} flex min-h-screen flex-col bg-background text-text lg:h-screen`}>
       <AppTopBar />
       <div className="flex flex-1 flex-col lg:flex-row lg:overflow-hidden">
         {/* ── Mitad izquierda: cursos por subcategoría ─────────────────── */}
-        <div className="flex-1 lg:overflow-y-auto">
-          {category === 'Ciberseguridad' ? (
-            <CyberSecurityHero courseCount={groups.reduce((n, [, list]) => n + list.length, 0)} />
-          ) : (
+        <div className="min-w-0 flex-1 lg:overflow-y-auto">
+          {cyber ? (
+            <CyberSchool
+              courses={groups.flatMap(([, list]) => list)}
+              progressByCourse={progressByCourse}
+              hasAccess={hasAccessToCourse}
+              onSelect={handleSelect}
+            />
+          ) : (<>
             <div className={`bg-gradient-to-r ${meta.gradient} px-6 py-8`}>
               <p className="text-5xl drop-shadow-sm">{meta.icon}</p>
               <h1 className="mt-2 text-2xl font-black text-background drop-shadow-sm">{t('dashboard.school.schoolOf', { category: categoryName })}</h1>
@@ -95,7 +104,6 @@ export default function SchoolPage() {
                 {groups.reduce((n, [, list]) => n + list.length, 0)} {t('dashboard.school.coursesAvailable')}
               </p>
             </div>
-          )}
 
           <div className="mx-auto max-w-3xl px-4 py-6">
             {groups.map(([subcategory, list]) => (
@@ -118,10 +126,11 @@ export default function SchoolPage() {
               </section>
             ))}
           </div>
+          </>)}
         </div>
 
         {/* ── Mitad derecha: profesor 3D + chat ─────────────────────────── */}
-        <div className="flex w-full flex-col border-t border-border lg:w-[420px] lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <div className={`flex w-full flex-col border-t border-border ${cyber ? 'lg:w-[340px]' : 'lg:w-[420px]'} lg:overflow-y-auto lg:border-l lg:border-t-0`}>
           <SchoolTeacherViewport mascotId={meta.teacherMascotId} className="h-64 shrink-0 lg:h-80" />
           <div className="flex flex-1 flex-col gap-2 border-t border-border p-4">
             <p className="text-sm font-bold text-text">

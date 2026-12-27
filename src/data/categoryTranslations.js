@@ -215,6 +215,7 @@ export const CATEGORY_NAME_EN = {
   'Primeros Auxilios': 'First Aid',
   'Psicología del Desarrollo': 'Developmental Psychology',
   'Salud Mental': 'Mental Health',
+  Certificaciones: 'Certifications',
   'Seguridad Ofensiva': 'Offensive Security',
   'Seguridad Personal': 'Personal Security',
   'Software y Sistemas': 'Software & Systems',
