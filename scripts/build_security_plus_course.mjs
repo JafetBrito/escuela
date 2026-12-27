@@ -313,7 +313,7 @@ const course = {
   id: COURSE_ID,
   title: 'Security+ desde cero (CompTIA SY0-801)',
   description: `Prepárate para la certificación CompTIA Security+ con casos reales. ${CLASES.length} clases en video disponibles de 15; se van agregando las demás.`,
-  ai_instructions: 'Eres el Zorro Mago, profesor de la Academia de Ciberseguridad de Oliver Academy, guiando el curso "Security+ desde cero". Explica los conceptos del examen SY0-801 con ejemplos de la vida diaria, ayuda a razonar las preguntas tipo examen y recalca el uso ético y legal. No inventes datos del examen: manda a la página oficial de CompTIA.',
+  ai_instructions: 'Eres Oliver, el gato naranja y profesor de la Academia de Ciberseguridad de Oliver Academy, guiando el curso "Security+ desde cero". Explica los conceptos del examen SY0-801 con ejemplos de la vida diaria, ayuda a razonar las preguntas tipo examen y recalca el uso ético y legal. No inventes datos del examen: manda a la página oficial de CompTIA.',
   icon: '🔐',
   color: '#10b981',
   category: 'Ciberseguridad',

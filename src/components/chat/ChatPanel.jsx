@@ -63,7 +63,7 @@ export default function ChatPanel({ className = '', module, courseId, prefill = 
       customInstructions,
       longTermMemories,
       course: courseData
-        ? { title: courseData.title, instructions: courseData.aiInstructions }
+        ? { title: courseData.title, instructions: courseData.aiInstructions ?? courseData.ai_instructions }
         : undefined,
       module: module
         ? { title: module.title, description: module.description }

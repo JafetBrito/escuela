@@ -101,7 +101,7 @@ export default function WelcomeModal({ courseId }) {
           maxTokens,
           customInstructions,
           longTermMemories: useMascotMemoryStore.getState().memories.map((m) => m.content),
-          course: { title: courseData.title, instructions: courseData.aiInstructions },
+          course: { title: courseData.title, instructions: courseData.aiInstructions ?? courseData.ai_instructions },
           history: [],
         },
       })
