@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 
 // Modal con la página del recurso embebida en un <iframe> — antes el enlace
 // abría en una pestaña nueva y sacaba al alumno de la app; ahora se queda
@@ -53,13 +54,20 @@ export default function ModuleResources({ module, className = '' }) {
         {module.resources?.length ? (
           module.resources.map((resource, i) => (
             <li key={i}>
-              <button
-                type="button"
-                onClick={() => setOpenResource(resource)}
-                className="text-left text-primary hover:underline"
-              >
-                {resource.label}
-              </button>
+              {/* newTab: el sitio prohíbe mostrarse en un iframe y el modal saldría en blanco. */}
+              {resource.newTab ? (
+                <a href={resource.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  {resource.label} ↗
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOpenResource(resource)}
+                  className="text-left text-primary hover:underline"
+                >
+                  {resource.label}
+                </button>
+              )}
             </li>
           ))
         ) : (
@@ -73,8 +81,10 @@ export default function ModuleResources({ module, className = '' }) {
         </p>
       )}
 
-      {openResource && (
-        <ResourcePreviewModal resource={openResource} onClose={() => setOpenResource(null)} />
+      {/* Portal: dentro del panel 'sticky' la ventana quedaba debajo de otros botones. */}
+      {openResource && createPortal(
+        <ResourcePreviewModal resource={openResource} onClose={() => setOpenResource(null)} />,
+        document.body,
       )}
     </div>
   )

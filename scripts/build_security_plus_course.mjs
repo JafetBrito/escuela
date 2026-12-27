@@ -131,7 +131,120 @@ const CLASES = [
       correctIndex: 2,
     },
   },
+  {
+    num: '4',
+    refuerzo: `<h2>Lo esencial</h2>
+<ul>
+<li><strong>Tres preguntas para cualquier atacante:</strong> ¿es interno o externo?, ¿qué recursos tiene? y ¿qué tan sofisticado es?</li>
+<li><strong>Actores y motivos:</strong> sin experiencia (<em>unskilled attacker</em>: curiosidad o presumir), crimen organizado (dinero y extorsión), un país (<em>state-sponsored</em>: espionaje, con ataques largos y callados o APT), <em>hacktivist</em> (ideología), terrorista (miedo y caos), la competencia (propiedad intelectual), el de adentro (<em>insider</em>: venganza o dinero) y el accidental (sin motivo).</li>
+<li><strong>Hacker ético:</strong> entra con permiso, para encontrar las fallas antes.</li>
+<li><strong>Vector (<em>threat vector</em>):</strong> el camino por donde entran: mensajes, códigos QR, archivos adjuntos con macros, el navegador y la sesión abierta, conexiones remotas, equipos sin actualizar, proveedores (<em>supply chain</em>), memorias USB, personas (<em>impersonation</em>), sitios envenenados (<em>watering hole</em>), IoT y OT, señales inalámbricas y la puerta física.</li>
+</ul>
+<h2>Casos para recordar</h2>
+<ul>
+<li>Colonial Pipeline 2021: una contraseña de una cuenta sin uso, sin segundo factor.</li>
+<li>Target 2013: entraron por el proveedor del aire acondicionado.</li>
+<li>Tesla 2020: ofrecieron dinero a un empleado, y él avisó.</li>
+<li>MGM 2023: todo empezó, según se contó, con una llamada a la mesa de ayuda.</li>
+</ul>
+<h2>Trampas del examen</h2>
+<ul>
+<li>APT es alguien, no un virus.</li>
+<li>El vector es el camino, no el daño ni el atacante.</li>
+<li>Si solo usaron programas del propio sistema, es <em>living off the land</em>.</li>
+<li>Si te roban la sesión (<em>session token</em>), no necesitan tu contraseña ni tu segundo paso.</li>
+</ul>`,
+    inicios: [0, 4, 7, 9, 13, 19, 23, 27, 35, 37, 43, 45, 49, 51, 53, 55, 57, 59, 63, 67, 80],
+    videoId: 'mbgtBwIRnp8',
+    titulo: 'Quién ataca y por dónde entra',
+    resumen: 'Una contraseña olvidada vació las gasolineras. Los ocho sospechosos del examen, sus motivos y las once puertas por donde entran.',
+    capitulos: ['0:00 La contraseña que nadie usaba', '0:34 Qué vas a aprender', '1:08 Tres preguntas para cualquier atacante', '1:28 Novatos y crimen organizado', '2:17 Países, causas y terroristas', '3:09 La competencia y el de adentro', '3:46 El que no quería hacer daño', '4:20 Tres expedientes: ¿quién fue?', '5:39 El camino: qué es un vector', '5:57 Correos, códigos QR y archivos', '7:03 El navegador y tu sesión', '7:22 Trabajar desde lejos y aparatos', '8:03 Atacar con tus propios programas', '8:21 La puerta del proveedor', '8:43 La memoria del estacionamiento', '9:02 Una llamada de diez minutos', '9:24 El abrevadero', '9:41 Cámaras, fábricas y la puerta de verdad', '10:16 Resolvemos el caso', '10:52 Cinco preguntas tipo examen', '13:23 Resumen y siguiente clase'],
+    quiz: {
+      question: 'Durante meses alguien copia en silencio los correos de un ministerio, sin borrar ni pedir nada. ¿Quién es lo más probable?',
+      options: ['Un atacante sin experiencia', 'Crimen organizado', 'Un actor patrocinado por un país', 'Un hacktivista'],
+      correctIndex: 2,
+    },
+  },
+  {
+    num: '5',
+    refuerzo: `<h2>Lo esencial: los programas malignos</h2>
+<ul>
+<li><strong>Virus:</strong> se pega a un archivo y necesita que alguien lo abra. <strong>Gusano (<em>worm</em>):</strong> se mueve solo por la red.</li>
+<li><strong>Troyano:</strong> parece algo que quieres. <strong>Ransomware:</strong> cifra y cobra rescate.</li>
+<li><strong>Spyware</strong> espía, <strong>keylogger</strong> anota las teclas, <strong>adware</strong> mete anuncios.</li>
+<li><strong>Rootkit:</strong> se esconde tan abajo que el sistema no lo ve.</li>
+<li><strong>Bomba lógica:</strong> espera una fecha o un evento. <strong>Sin archivo (<em>fileless</em>):</strong> vive en la memoria y usa tus programas.</li>
+</ul>
+<h2>Los engaños</h2>
+<ul>
+<li><strong>Cuatro palancas:</strong> prisa, autoridad, miedo y curiosidad.</li>
+<li><strong>Ocho máscaras:</strong> <em>phishing</em> (para todos), <em>spear phishing</em> (a tu medida), <em>whaling</em> (contra el jefe), <em>smishing</em> (mensaje), <em>vishing</em> (voz), <em>quishing</em> (código QR), <em>impersonation</em> (hacerse pasar por alguien) y <em>deepfake</em> (voz o cara hechas con IA).</li>
+</ul>
+<h2>Las huellas (IoC)</h2>
+<ul>
+<li><strong>Archivo:</strong> hash, artefactos, fechas (<em>timestamp</em>) y texto legible dentro del programa.</li>
+<li><strong>Red:</strong> direcciones IP y dominios raros.</li>
+<li><strong>Máquina:</strong> procesos malignos, consumo excesivo y registros manipulados.</li>
+<li><strong>Cuenta:</strong> bloqueos, sesiones simultáneas y viaje imposible.</li>
+</ul>
+<h2>Trampas del examen</h2>
+<ul>
+<li>Si alguien tuvo que abrirlo, piensa en virus; si se movió solo, es gusano.</li>
+<li>En <em>whaling</em>, el jefe es la víctima.</li>
+<li>Smishing es mensaje; vishing es voz.</li>
+<li>Si el antivirus revisa todo el disco y no encuentra nada, piensa en <em>fileless</em>.</li>
+</ul>`,
+    inicios: [0, 5, 8, 10, 15, 17, 19, 21, 25, 28, 30, 37, 39, 43, 53, 55, 57, 62, 73, 87, 89, 90],
+    videoId: 'SevsUwDHD6w',
+    titulo: 'Malware e ingeniería social',
+    resumen: 'Un correo de amor infectó millones de computadoras. Diez programas malignos, ocho engaños y las doce huellas para descubrirlos.',
+    capitulos: ['0:00 La carta que decía «te amo»', '0:32 Qué vas a aprender', '1:05 Tres preguntas para cada frasco', '1:17 Virus y gusano', '2:03 Troyano', '2:27 Secuestrador', '2:56 El espía y el que anota tus teclas', '3:22 Anuncios y el que se esconde', '3:57 La bomba lógica', '4:31 El que no tiene archivo', '4:46 Tres frascos sin etiqueta', '5:52 ¿Qué era la carta?', '6:13 Las cuatro palancas del engaño', '6:43 Las ocho máscaras', '8:03 Por qué el teléfono funciona mejor', '8:27 Hacerse pasar por otro', '8:48 La voz clonada y la pregunta del libro', '9:24 Las doce huellas', '11:06 Cinco preguntas tipo examen', '13:37 Resumen', '14:07 La pregunta de tu familia', '14:21 Quién escribió la carta'],
+    quiz: {
+      question: 'Un director recibe un correo hecho a su medida, con un enlace para "firmar un contrato urgente". ¿Qué es?',
+      options: ['Smishing', 'Whaling', 'Vishing', 'Quishing'],
+      correctIndex: 1,
+    },
+  },
 ]
+
+// Recursos por clase: [nombre, enlace, seAbreAparte]. seAbreAparte = el sitio no deja
+// mostrarse dentro de la app (X-Frame-Options / CSP, comprobado el 26-12-2026).
+const RECURSOS = {
+  intro: [
+    ['Página oficial del examen (CompTIA)', 'https://www.comptia.org/certifications/security', true],
+    ['Todas las clases en YouTube', 'https://www.youtube.com/playlist?list=PLQsaGX7i23_s', true],
+    ['Para practicar: TryHackMe', 'https://tryhackme.com/', true],
+  ],
+  1: [
+    ['Calcula un hash SHA-256 y compruébalo tú', 'https://emn178.github.io/online-tools/sha256.html'],
+    ['Activa el segundo factor: guía de CISA (en inglés)', 'https://www.cisa.gov/MFA', true],
+    ['Glosario de seguridad de NIST (en inglés)', 'https://csrc.nist.gov/glossary', true],
+  ],
+  2: [
+    ['La caída de Facebook de 2021, contada por ellos (en inglés)', 'https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/'],
+    ['El borrado de GitLab, contado por ellos (en inglés)', 'https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/', true],
+    ['Controles CIS (en inglés)', 'https://www.cisecurity.org/controls', true],
+    ['Catálogo de controles NIST SP 800-53 (en inglés)', 'https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final', true],
+  ],
+  3: [
+    ['CyberChef: cifra, descifra y calcula hashes', 'https://gchq.github.io/CyberChef/'],
+    ['Cómo funciona un certificado: Let’s Encrypt', 'https://letsencrypt.org/es/how-it-works/', true],
+  ],
+  4: [
+    ['MITRE ATT&CK: cómo entran los atacantes (en inglés)', 'https://attack.mitre.org/tactics/TA0001/'],
+    ['Aviso de CISA sobre DarkSide y Colonial Pipeline (en inglés)', 'https://www.cisa.gov/news-events/cybersecurity-advisories/aa21-131a', true],
+    ['Fallas que ya se están aprovechando, según CISA (en inglés)', 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', true],
+    ['Informe de Verizon sobre filtraciones (en inglés)', 'https://www.verizon.com/business/resources/reports/dbir/', true],
+    ['¿Tu correo salió en una filtración? Have I Been Pwned', 'https://haveibeenpwned.com/', true],
+  ],
+  5: [
+    ['Prueba: ¿reconoces un correo falso? (Google)', 'https://phishingquiz.withgoogle.com/'],
+    ['No More Ransom: ayuda contra el ransomware', 'https://www.nomoreransom.org/es/index.html'],
+    ['VirusTotal: revisa un enlace (no subas archivos privados)', 'https://www.virustotal.com/gui/home/upload', true],
+    ['MITRE ATT&CK: programas malignos (en inglés)', 'https://attack.mitre.org/software/'],
+  ],
+}
+const recursos = (clave) => RECURSOS[clave].map(([label, url, aparte]) => ({ label, url, ...(aparte && { newTab: true }) }))
 
 const tabla = (cabecera, filas) => `<div class="overflow-x-auto"><table><thead><tr>${cabecera.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas.map((f) => `<tr>${f.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 
@@ -140,6 +253,7 @@ const publicadas = new Set(CLASES.map((c) => c.num))
 const intro = {
   type: 'text',
   title: 'Antes de empezar: el examen y el temario',
+  resources: recursos('intro'),
   description: 'Qué es CompTIA Security+, cómo es el examen y todas las clases del curso.',
   content: `
 <div class="tip">🔐 Curso independiente de <strong>Oliver Academy</strong> para preparar el examen <strong>CompTIA Security+ SY0-801 (V8)</strong>. No es un curso oficial de CompTIA.</div>
@@ -179,6 +293,7 @@ const videos = CLASES.map((c) => ({
   content: `<p>${c.resumen}</p>\n${c.refuerzo}`,
   transcript: `<div class="tip">📝 Todo lo que se dice en el video, para leerlo sin audio.</div>\n${textoCompleto(c)}`,
   quiz: c.quiz,
+  resources: recursos(c.num),
 }))
 
 const modules = [intro, ...videos].map((m, i) => ({ id: i, order: i, exercises: [], resources: [], ...m }))
@@ -188,6 +303,7 @@ for (const c of CLASES) {
   assert.equal(c.inicios.length, c.capitulos.length, `capítulos e inicios no cuadran en la clase ${c.num}`)
   assert.ok(c.inicios.every((n, i) => (i ? n > c.inicios[i - 1] : n === 0) && n < TEXTOS[c.num].length), `inicios mal puestos en la clase ${c.num}`)
   assert.ok(c.quiz.options[c.quiz.correctIndex], `respuesta fuera de rango en la clase ${c.num}`)
+  assert.ok(RECURSOS[c.num]?.length, `faltan recursos en la clase ${c.num}`)
   assert.ok(TEMARIO.some(([n]) => n === c.num), `la clase ${c.num} no está en el temario`)
 }
 
