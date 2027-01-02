@@ -19,6 +19,16 @@ Hecha por **Jafet Brito**. Sitio: <https://jafetbrito.online>
 - **Para tutores y administradores:** panel de admin, tareas, proyectos y clases en vivo.
 - **Cuentas y progreso** con Supabase (Postgres + Auth + Realtime).
 
+## Instalar en Debian o Kali (alpha)
+
+```bash
+wget -O oliver-academy_amd64.deb https://github.com/JafetBrito/escuela/releases/latest/download/oliver-academy_amd64.deb
+sudo apt update
+sudo apt install ./oliver-academy_amd64.deb
+```
+
+Detalles y solución de problemas en [`desktop/LINUX.md`](desktop/LINUX.md).
+
 ## Cómo correrla
 
 Requisitos: Node.js 20 o superior.

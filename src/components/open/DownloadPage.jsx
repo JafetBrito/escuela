@@ -3,6 +3,7 @@ import Button from '../shared/Button'
 import PublicLayout from './PublicLayout'
 import { PageHero, Section, SectionTitle, StatusChip, Card } from './ui'
 import { L } from './L'
+import LinuxInstall from './LinuxInstall'
 import { DOWNLOADS } from '../../config/project'
 
 const extras = () => [
@@ -63,7 +64,7 @@ export default function DownloadPage() {
       <Section id="plataformas" className="!pt-0">
         <SectionTitle
           title={L('Plataformas del software', 'Software platforms', 'Plateformes du logiciel')}
-          subtitle={L('Aún no hay instaladores publicados. Esta página mostrará aquí los enlaces en cuanto existan.', 'No installers are published yet. This page will show the links here as soon as they exist.', "Aucun installateur n'est encore publié. Les liens apparaîtront ici dès qu'ils existeront.")}
+          subtitle={L('Ya puedes probar la versión alpha en Linux. Windows y Android vienen después.', 'You can already try the Linux alpha. Windows and Android come next.', "La version alpha Linux est disponible. Windows et Android suivront.")}
         />
         <div className="grid gap-5 sm:grid-cols-3">
           {DOWNLOADS.map((d) => (
@@ -81,6 +82,7 @@ export default function DownloadPage() {
             </div>
           ))}
         </div>
+        <LinuxInstall className="mt-8" />
       </Section>
 
       <Section className="!pt-0">

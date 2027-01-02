@@ -7,6 +7,7 @@ import PublicLayout from '../open/PublicLayout'
 import { Section, SectionTitle, StatusChip, RepoButton, Card } from '../open/ui'
 import { roadmap, statusLabel } from '../open/roadmap'
 import { L } from '../open/L'
+import LinuxInstall from '../open/LinuxInstall'
 import courses from '../../data/courses.json'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { getMascotById } from '../../data/mascotRegistry'
@@ -162,6 +163,10 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
+
+      <Section className="!pt-0">
+        <LinuxInstall className="mx-auto max-w-4xl" />
+      </Section>
 
       {/* ───────── Dos formas de entrar ───────── */}
       <Section id="entrar">
