@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "category": "Education",
+    "linux": {
+      "deb": {
+        "depends": ["gstreamer1.0-plugins-good", "gstreamer1.0-libav", "libgl1", "libxcursor1", "libxinerama1", "libxrandr2", "libxi6", "libfontconfig1"]
+      }
+    },
+    "resources": {
+      "../installer/OliverGame": "game/OliverGame",
+      "../../game/assets/CREDITOS.md": "game/CREDITOS.md",
+      "../../LICENSE": "LICENSE.txt"
+    }
+  }
+}

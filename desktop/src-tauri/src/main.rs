@@ -77,7 +77,7 @@ impl Running {
 fn game_command(app: &AppHandle) -> Command {
     let chosen = std::env::var_os("GODOT_BIN").map(PathBuf::from);
     if chosen.is_none() {
-        let bundled = app.path().resource_dir().ok().map(|dir| dir.join("game").join("OliverGame.exe"));
+        let bundled = app.path().resource_dir().ok().map(|dir| dir.join("game").join(if cfg!(windows) { "OliverGame.exe" } else { "OliverGame" }));
         if let Some(exe) = bundled.filter(|exe| exe.is_file()) {
             let mut command = Command::new(exe);
             command.arg("--");
@@ -85,6 +85,9 @@ fn game_command(app: &AppHandle) -> Command {
         }
     }
     let godot = chosen.unwrap_or_else(|| {
+        if !cfg!(windows) {
+            return "godot".into(); // en Linux se busca en el PATH
+        }
         PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
             .join("Tools/Godot/Godot_v4.8-stable_win64.exe")
     });
